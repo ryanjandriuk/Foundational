@@ -1,0 +1,29 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(Logic LANGUAGES CXX)
+
+set(FOUNDATIONAL_SOURCES
+    Foundational/NodeData.cpp
+    Foundational/Reductions.cpp
+    Foundational/StatementUtil.cpp
+    Foundational/Statements.cpp
+    Foundational/Reductions/BAReductions.cpp
+)
+
+add_library(Foundational STATIC ${FOUNDATIONAL_SOURCES})
+target_compile_features(Foundational PUBLIC cxx_std_20)
+target_include_directories(Foundational PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(Logic main.cpp)
+target_link_libraries(Logic PRIVATE Foundational)
+
+include(CTest)
+if (BUILD_TESTING)
+    add_executable(LogicTests tests/NodeEqualityTests.cpp)
+    target_link_libraries(LogicTests PRIVATE Foundational)
+    add_test(NAME NodeEquality COMMAND LogicTests)
+endif()
+
+if (MSVC)
+    target_compile_options(Foundational PRIVATE /EHsc)
+endif()

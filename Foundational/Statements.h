@@ -1,0 +1,753 @@
+﻿#pragma once
+#include "FoundationalBase.h"
+#include "NodeData.h"
+#include <unordered_map>
+
+
+// ------ TODO ----------
+//
+//	ALL STRINGS SHOULD BE WSTRINGS
+//
+
+WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+
+enum class NodeType
+{
+	None, //erm
+	ArbitraryProposition,				// has no subnodes
+	BooleanAnd,							// has any number of subnodes in any arrangement
+	BooleanOr,							// has any number of subnodes in any arrangement
+	BooleanNot,							// has one subnode
+	BooleanImplies,						// has two subnodes, [0] => [1]
+	BooleanEquivalent,					// has two subnodes, [0] == [1]
+	UniversalQuantifier,				// has two subnodes, the quantified obj and the quantified prop. func. of the given object
+	ExistentialQuantifier,				// has two subnodes, the quantified obj and the quantified prop. func. of the given object
+	ArbitraryPropositionalFunction,		// has any number of subnodes in a specific arrangement
+	Object								// has no subnodes
+};
+
+typedef std::set<Object> Context;
+
+struct ExpressionSize
+{
+	friend bool operator>(const ExpressionSize& a, const ExpressionSize& b)
+	{
+		if (a.Depth() > b.Depth())
+		{
+			return true;
+		}
+		else if (a.Depth() == b.Depth())
+		{
+			return a.Width() > b.Width();
+		}
+		return false;
+	}
+
+	size_t Depth() const { return m_size.size(); }
+	size_t Width() const 
+	{ 
+		size_t width = 0;
+		for (uint32_t i : m_size)
+		{
+			width += i;
+		}
+		return width;
+	}
+
+	std::wstring ToString() const
+	{
+		std::wstring str;
+		str += L'(';
+		for (int i = 0; i < m_size.size() - 1; i++)
+		{
+			str += std::to_wstring(m_size[i]) + L", ";
+		}
+		str += std::to_wstring(m_size[m_size.size() - 1]) + L')';
+		return str;
+	}
+
+	uint32_t& operator[](size_t ix)
+	{
+		while (ix >= m_size.size())
+		{
+			m_size.push_back(0);
+		}
+
+		return m_size.at(ix);
+	}
+
+	std::vector<uint32_t> m_size;
+};
+
+
+class Node
+{
+public:
+	NodeType type;
+	Ref<NodeData> data;
+	std::vector<Node> subnodes;
+
+	Node()
+	{
+		type = NodeType::None;
+		data = CreateRef<NodeData>();
+	}
+
+	Node(const Node& other)
+	{
+		type = other.type;
+		data = other.CopyData(); // maybe mistake here, copy instead?
+		subnodes = other.subnodes;
+	}
+
+	Node(NodeType _type, std::vector<Node> _subnodes, Ref<NodeData> _data)
+	{
+		type = _type;
+		subnodes = _subnodes;
+		data = _data;
+	}
+
+	Node(NodeType _type, std::vector<Node> _subnodes)
+	{
+		type = _type;
+		subnodes = _subnodes;
+		data = CreateRef<NodeData>();
+	}
+
+	ReductionInfo Reduce(Node& original);
+	ReductionInfo Reduce();
+	void LogReduce(Node& original);
+	void LogReduce() { LogReduce(*this); }
+
+	bool ExistsWithin(std::vector<Node> nodes)
+	{
+		for (int i = 0; i < nodes.size(); i++)
+		{
+			if (nodes[i] == *this)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	std::wstring PropName() const
+	{
+		if (type != NodeType::ArbitraryProposition) throw "wyd";
+
+		return static_cast<ArbitraryPropositionData*>(data.get())->name;
+	}
+	ArbitraryPropositionData& GetPropData() const
+	{
+		return *static_cast<ArbitraryPropositionData*>(data.get());
+	}
+
+	std::wstring GetPropFuncName() const
+	{
+		if (type != NodeType::ArbitraryPropositionalFunction) std::cout << "wyd1\n";
+
+		return static_cast<ArbitraryPropositionalFunctionData*>(data.get())->name;
+	}
+	std::vector<Node> GetPropFuncParameters() const
+	{
+		if (type != NodeType::ArbitraryPropositionalFunction) std::cout << "wyd3\n";
+
+		return subnodes;
+	}
+	ArbitraryPropositionalFunctionData& GetPropFuncData() const
+	{
+		return *static_cast<ArbitraryPropositionalFunctionData*>(data.get());
+	}
+
+	std::wstring GetObjectName() const
+	{
+		return static_cast<ObjectData*>(data.get())->name;
+	}
+	ObjectData& GetObjectData() const
+	{
+		return *static_cast<ObjectData*>(data.get());
+	}
+
+	std::wstring GetQuantObjectName() const
+	{
+		return GetQuantObject().GetObjectName();
+	}
+	Node& GetQuantObject()
+	{
+		if (IsQuantifier())
+		{
+			return subnodes[0];
+		}
+		RY_CORE_ERROR("Getting quant object from non-quantifier node.");
+		throw;
+	}
+	const Node& GetQuantObject() const
+	{
+		if (IsQuantifier())
+		{
+			return subnodes[0];
+		}
+		RY_CORE_ERROR("Getting quant object from non-quantifier node.");
+		throw;
+	}
+	const Node& GetQuantifiedStatement() const
+	{
+		return subnodes[1];
+	}
+	Node& GetQuantifiedStatement()
+	{
+		return subnodes[1];
+	}
+
+	Context GatherContext() const;
+	std::set<Object> QuantifiedObjects() const;
+
+	// changes all instances of the quantified object to be of x
+	// should be called on a quantifier
+	void SetQuantifiedObject(Node x);
+	void SetQuantifiedObject(Node x, Node obj_to_replace);
+
+	Node GenerateQuantifiedStatement(Node x, Node obj_to_replace)
+	{
+		Node cpy = Copy();
+		cpy.SetQuantifiedObject(x, obj_to_replace);
+
+		return cpy;
+	}
+
+	void GenerativeStep(Node& orig);
+	void GenerativeStep(Node& orig, const Context& cxt);
+	QuantifierStatementInfo GetQuantifierStatementInfo();
+
+	friend bool operator==(const Node& lhs, const Node& rhs);
+	friend bool operator<(Node lhs, Node rhs)
+	{
+		return !(lhs == rhs);
+	}
+	// TODO: Make these op objects so that associative gathering takes place on expression creation
+	friend Node operator+(Node lhs, Node rhs)
+	{
+		return Node(NodeType::BooleanOr, {lhs, rhs});
+	}
+	friend Node operator*(Node lhs, Node rhs)
+	{
+		return Node(NodeType::BooleanAnd, { lhs, rhs });
+	}
+	friend Node operator!(Node n)
+	{
+		return Node(NodeType::BooleanNot, { n });
+	}
+
+	static void PasteNode(Node& dest, Node src)
+	{
+		dest.type = src.type;
+		dest.subnodes = src.subnodes;
+		dest.data = src.CopyData();
+	}
+	Node& operator=(Node other)
+	{
+		PasteNode(*this, other);
+		return *this;
+	}
+
+	Ref<NodeData> CopyData() const
+	{
+		switch (type)
+		{
+			case NodeType::ArbitraryProposition:
+				return CreateRef<ArbitraryPropositionData>(GetPropData());
+			case NodeType::ArbitraryPropositionalFunction:
+				return CreateRef<ArbitraryPropositionalFunctionData>(GetPropFuncData());
+			case NodeType::Object:
+				return CreateRef<ObjectData>(GetObjectData());
+		}
+
+		return CreateRef<NodeData>();
+	}
+	Node Copy() const 
+	{
+		std::vector<Node> subnode_copies;
+		for (int i = 0; i < subnodes.size(); i++)
+		{
+			subnode_copies.push_back(subnodes[i].Copy());
+		}
+
+		Node copy(type, subnode_copies, CopyData());
+
+		return copy;
+	}
+
+	friend std::wostream& operator<<(std::wostream& os, const Node& node)
+	{
+		os << node.ToString();
+		return os;
+	}
+
+	std::wstring ToString() const
+	{
+		std::wstring str;
+		switch (type)
+		{
+			case NodeType::BooleanAnd:
+				str += L'(' + subnodes[0].ToString();
+				for (int i = 1; i < subnodes.size(); i++)
+				{
+					str += subnodes[i].ToString();
+				}
+				str += L')';
+				break;
+
+			case NodeType::BooleanOr:
+				str += L'(' + subnodes[0].ToString();
+				for (int i = 1; i < subnodes.size(); i++)
+				{
+					str += L" + " + subnodes[i].ToString();
+				}
+				str += L')';
+
+				break;
+
+			case NodeType::BooleanNot:
+				str += L'\xac' + subnodes[0].ToString();
+				break;
+
+			case NodeType::BooleanImplies:
+				str += L'(' + subnodes[0].ToString() + L" \x21d2 " + subnodes[1].ToString() + L')';
+				break;
+
+			case NodeType::BooleanEquivalent:
+				str += L'(' + subnodes[0].ToString() + L" \x21d4 " + subnodes[1].ToString() + L')';
+				break;
+
+			case NodeType::ArbitraryProposition:
+				str += PropName();
+				break;
+
+			case NodeType::UniversalQuantifier:
+				str += L'\x2200' + GetQuantObjectName() + GetQuantifiedStatement().ToString();
+				break;
+
+			case NodeType::ExistentialQuantifier:
+				str += L'\x2203' + GetQuantObjectName() + GetQuantifiedStatement().ToString();
+				break;
+
+			case NodeType::Object:
+				str += GetObjectName();
+				break;
+
+			case NodeType::ArbitraryPropositionalFunction:
+				str += GetPropFuncData().ToString(GetPropFuncName(), subnodes);
+				break;
+
+
+		}
+
+		return str;
+	}
+
+	ExpressionSize GetSize() const
+	{
+		ExpressionSize size;
+		size[0] = 1;
+
+		for (const Node& subnode : subnodes)
+		{
+			ExpressionSize subnode_size = subnode.GetSize();
+			for (int i = 0; i < subnode_size.Depth(); i++)
+			{
+				size[i + 1] += subnode_size[i];
+			}
+		}
+
+		return size;
+	}
+
+	void RemoveSubnode(size_t ix)
+	{
+		subnodes.erase(
+			std::remove(
+				subnodes.begin(),
+				subnodes.end(),
+				subnodes[ix]),
+			subnodes.end());
+	}
+
+	void InsertSubnode(size_t ix, const Node& node)
+	{
+		subnodes.insert(subnodes.begin() + ix, node);
+	}
+
+	static uint64_t unique_int;
+	static Node GetUniqueObject()
+	{
+		Node::unique_int++;
+		return Node(NodeType::Object, {}, CreateRef<ObjectData>(std::wstring(L"Obj") + std::to_wstring(Node::unique_int)));
+	}
+
+	inline bool IsBooleanOperation() const
+	{
+		return type == NodeType::BooleanAnd 
+			|| type == NodeType::BooleanOr 
+			|| type == NodeType::BooleanNot ;
+	}
+	inline NodeType QuantifierOperation() const 
+	{
+		if (type == NodeType::ExistentialQuantifier)
+		{
+			return NodeType::BooleanOr;
+		}
+		else if(type == NodeType::UniversalQuantifier)
+		{
+			return NodeType::BooleanAnd;
+		}
+		return NodeType::None;
+	}
+	inline bool IsQuantifier() const
+	{
+		return type == NodeType::ExistentialQuantifier || type == NodeType::UniversalQuantifier;
+	}
+	inline bool IsPropFunc() const { return type == NodeType::ArbitraryPropositionalFunction; }
+	inline bool IsAtomicProp() const { return type == NodeType::ArbitraryProposition; }
+	inline bool IsOR() const { return type == NodeType::BooleanOr; }
+	inline bool IsAND()	const { return type == NodeType::BooleanAnd; }
+	inline bool IsNOT()	const { return type == NodeType::BooleanNot; }
+	inline bool IsUniversalQuant() const { return type == NodeType::UniversalQuantifier; }
+	inline bool IsExistentialQuant() const { return type == NodeType::ExistentialQuantifier; }
+	inline bool IsObject() const { return type == NodeType::Object; }
+};
+
+class NodeHashFn
+{
+public:
+	size_t operator()(const Node& n) const
+	{
+		return n.subnodes.size();
+	}
+};
+
+typedef Node Expression;
+class Proposition : public Node
+{
+public:
+	Proposition(char repr)
+	{
+		type = NodeType::ArbitraryProposition;
+		data = CreateRef<ArbitraryPropositionData>(repr);
+	}
+
+	Proposition(const wchar_t* repr)
+	{
+		type = NodeType::ArbitraryProposition;
+		data = CreateRef<ArbitraryPropositionData>(repr);
+	}
+
+	Proposition(bool truth_value)
+	{
+		type = NodeType::ArbitraryProposition;
+		data = CreateRef<ArbitraryPropositionData>(truth_value);
+	}
+};
+static Proposition TRUE(true);
+static Proposition FALSE(false);
+
+class Object : public Node
+{
+public:
+	Object(char repr)
+	{
+		type = NodeType::Object;
+		data = CreateRef<ObjectData>(repr);
+	}
+
+	Object(const wchar_t* repr)
+	{
+		type = NodeType::Object;
+		data = CreateRef<ObjectData>(repr);
+	}
+
+	Object(ObjectData _data)
+	{
+		type = NodeType::Object;
+		data = CreateRef<ObjectData>(_data);
+	}
+
+	Object(Node n)
+	{
+		if (n.type != NodeType::Object)
+		{
+			throw "ERROR!";
+		}
+		PasteNode(*this, n);
+	}
+
+	friend bool operator<(const Object& lhs, const Object& rhs)
+	{
+		return lhs.GetObjectName() < rhs.GetObjectName();
+	}
+};
+
+class PropositionalFunction : public Node
+{
+public:
+
+	PropositionalFunction(char repr)
+	{
+		type = NodeType::ArbitraryPropositionalFunction;
+		data = CreateRef<ArbitraryPropositionalFunctionData>(repr);
+	}
+
+	PropositionalFunction(const wchar_t* repr)
+	{
+		type = NodeType::ArbitraryPropositionalFunction;
+		data = CreateRef<ArbitraryPropositionalFunctionData>(repr);
+	}
+
+	PropositionalFunction(char repr, APFDToStringFn to_str_fn)
+	{
+		type = NodeType::ArbitraryPropositionalFunction;
+		data = CreateRef<ArbitraryPropositionalFunctionData>(repr, to_str_fn);
+	}
+
+	PropositionalFunction(const wchar_t* repr, APFDToStringFn to_str_fn)
+	{
+		type = NodeType::ArbitraryPropositionalFunction;
+		data = CreateRef<ArbitraryPropositionalFunctionData>(repr, to_str_fn);
+	}
+
+	Node operator()(std::vector<Object> objects)
+	{
+		if (type != NodeType::ArbitraryPropositionalFunction)
+		{
+			throw "wyd";
+		}
+
+		Node cpy = Copy();
+		for (Object obj : objects)
+		{
+			cpy.subnodes.push_back(obj);
+		}
+
+		return cpy;
+	}
+
+	template<typename... T>
+	Node operator()(std::vector<Object> objs, Object o, T... ts)
+	{
+		objs.push_back(o);
+		return operator()(objs, ts...);
+	}
+
+	template<typename... T>
+	Node operator()(Object o, T... ts)
+	{
+		std::vector<Object> objs;
+		objs.push_back(o);
+		return operator()(objs, ts...);
+	}
+
+};
+typedef PropositionalFunction Predicate;
+
+
+// gives info about a quantified statement
+// for a node that reads QxQyQz...Pxy
+struct QuantifierStatementInfo
+{
+	QuantifierStatementInfo()
+		: quantified_statement(nullptr)
+		, num_existentials(0)
+		, num_universals(0)
+	{}
+
+	Node* quantified_statement; // Pxy
+	uint16_t num_existentials; // number of existentials between Qx and Pxy
+	uint16_t num_universals; // number of universals between Qx and Pxy
+
+	std::unordered_map<Object, NodeType, NodeHashFn> quant_types;
+};
+
+inline uint64_t WffN(const Expression& node)
+{
+	if (node.IsPropFunc() || node.IsAtomicProp() || node.IsObject())
+	{
+		return 1;
+	}
+
+	if (node.subnodes.size() != 0)
+	{
+		uint64_t max = 0;
+		for (const Node& subnode : node.subnodes)
+		{
+			uint64_t n_s = WffN(subnode);
+			if (n_s > max)
+				max = n_s;
+		}
+		return max + 1;
+	}
+}
+
+inline bool IsRealizationOf(const Expression& real, const Expression& ideal)
+{
+	
+}
+
+
+inline Node NOT(Node a)
+{
+	return Node(NodeType::BooleanNot, { a });
+}
+
+// AND and OR operations accept both nodes and
+// vectors of nodes to create the operational
+// node:
+
+// base case
+inline Node AND(std::vector<Node> children)
+{
+	return Node(NodeType::BooleanAnd, children);
+}
+
+// 1: insert node into vector and continue
+template<typename... Ts>
+constexpr Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
+{
+	children.push_back(a);
+	return AND(children, moreNodes...);
+}
+
+// 2: combine vector into vector and continue
+template<typename... Ts>
+constexpr Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
+{
+	for (Size i = 0; i < node_set_2.size(); i++)
+	{
+		node_set_1.push_back(node_set_2[i]);
+	}
+	return AND(node_set_1, moreNodes...);
+}
+
+// 3: insert node into vector and continue
+template<typename... Ts>
+constexpr Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
+{
+	otherNodes.emplace(otherNodes.begin(), a);
+	return AND(otherNodes, moreNodes...);
+}
+
+// turns into 1 if moreNodes starts with a Node
+// turns into 2 if moreNodes starts with a vector<Node>
+template<typename... Ts>
+constexpr Node AND(Node a, Ts... moreNodes)
+{
+	std::vector<Node> children(1);
+	children[0] = a;
+	return AND(children, moreNodes...);
+}
+
+inline Node OR(std::vector<Node> children)
+{
+	/*std::vector<Node> newChildren;
+	for (Node child : children)
+	{
+		newChildren.push_back(NOT(child));
+	}*/
+
+	return Node(NodeType::BooleanOr, children);
+}
+
+template<typename... Ts>
+constexpr Node OR(std::vector<Node> children, Node a, Ts... moreNodes)
+{
+	children.push_back(a);
+	return OR(children, moreNodes...);
+}
+
+template<typename... Ts>
+constexpr Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
+{
+	std::vector<Node> children(1 + otherNodes.size());
+	children[0] = a;
+	for (Size i = 0; i < otherNodes.size(); i++)
+	{
+		children[i + 1] = otherNodes[i];
+	}
+	return OR(children, moreNodes...);
+}
+
+template<typename... Ts>
+constexpr Node OR(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
+{
+	for (Size i = 0; i < node_set_2.size(); i++)
+	{
+		node_set_1.push_back(node_set_2[i]);
+	}
+	return OR(node_set_1, moreNodes...);
+}
+
+template<typename... Ts>
+constexpr Node OR(Node a, Ts... moreNodes)
+{
+	std::vector<Node> children(1);
+	children[0] = a;
+	return OR(children, moreNodes...);
+}
+
+
+inline Node IMPLIES(Node a, Node b)
+{
+	return Node(NodeType::BooleanImplies, { a, b });
+}
+inline Node DOUBLE_IMPLIES(Node a, Node b)
+{
+	return Node(NodeType::BooleanEquivalent, { a, b });
+}
+inline Node LOGICALLY_EQUIVALENT(Node a, Node b)
+{
+	return Node(NodeType::BooleanEquivalent, { a, b });
+}
+inline Node IFF(Node a, Node b)
+{
+	return Node(NodeType::BooleanEquivalent, { a, b });
+}
+
+inline Node FOR_ALL(Object o, Node f)
+{
+	return Node(NodeType::UniversalQuantifier, { o, f });
+}
+
+inline Node FOR_SOME(Object o, Node f)
+{
+	return Node(NodeType::ExistentialQuantifier, { o, f });
+}
+
+inline Node IS_REFLEXIVE(PropositionalFunction R)
+{
+	Object x = Object::GetUniqueObject();
+	return FOR_ALL(x, R(x, x));
+}
+
+inline Node IS_SYMMETRIC(PropositionalFunction R)
+{
+	Object x = Object::GetUniqueObject();
+	Object y = Object::GetUniqueObject();
+	return FOR_ALL(x, FOR_ALL(y, DOUBLE_IMPLIES(R(x, y), R(y, x))));
+}
+
+inline Node IS_TRANSITIVE(PropositionalFunction R)
+{
+	Object x = Object::GetUniqueObject();
+	Object y = Object::GetUniqueObject();
+	Object z = Object::GetUniqueObject();
+	return	FOR_ALL(x, 
+			FOR_ALL(y, 
+			FOR_ALL(z, IMPLIES(R(x, y) * R(y, z), R(x, z)))));
+}
+
+inline Node IS_EQUIVALENCE_RELATION(PropositionalFunction R)
+{
+	return AND(IS_REFLEXIVE(R), IS_SYMMETRIC(R), IS_TRANSITIVE(R));
+}
+
+
+
+
+WNSTN_FOUNDATIONAL_END_NAMESPACE
