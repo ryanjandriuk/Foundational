@@ -23,6 +23,14 @@ if (BUILD_TESTING)
     add_executable(LogicTests tests/NodeEqualityTests.cpp)
     target_link_libraries(LogicTests PRIVATE Foundational)
     add_test(NAME NodeEquality COMMAND LogicTests)
+
+    add_executable(LogicReductionTests tests/ReductionTests.cpp)
+    target_link_libraries(LogicReductionTests PRIVATE Foundational)
+    add_test(NAME BooleanAndQuantifierReductions COMMAND LogicReductionTests)
+
+    add_executable(LogicSetTheoryTests tests/SetTheoryTests.cpp)
+    target_link_libraries(LogicSetTheoryTests PRIVATE Foundational)
+    add_test(NAME SetTheoryDefinitions COMMAND LogicSetTheoryTests)
 endif()
 
 if (MSVC)

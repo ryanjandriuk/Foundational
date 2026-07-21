@@ -1,7 +1,23 @@
 #include "Foundational/Foundational.h"
-#include <cassert>
+#include <iostream>
 
 using namespace Winston::Math::Foundational;
+
+namespace
+{
+	int failures = 0;
+
+	void Check(bool condition, const char* expression, int line)
+	{
+		if (!condition)
+		{
+			std::cerr << "Line " << line << ": " << expression << '\n';
+			++failures;
+		}
+	}
+}
+
+#define CHECK(expression) Check((expression), #expression, __LINE__)
 
 int main()
 {
@@ -9,25 +25,34 @@ int main()
 	Object x('x'), y('y');
 	PropositionalFunction p('P');
 
-	assert(DOUBLE_IMPLIES(a, b) != DOUBLE_IMPLIES(c, d));
-	assert(DOUBLE_IMPLIES(a, b) == DOUBLE_IMPLIES(b, a));
-	assert(IMPLIES(a, b) != IMPLIES(b, a));
-	assert(AND(a, b) == AND(b, a));
-	assert(AND(a, a, b) != AND(a, b, b));
+	CHECK(DOUBLE_IMPLIES(a, b) != DOUBLE_IMPLIES(c, d));
+	CHECK(DOUBLE_IMPLIES(a, b) == DOUBLE_IMPLIES(b, a));
+	CHECK(IMPLIES(a, b) != IMPLIES(b, a));
+	CHECK(AND(a, b) == AND(b, a));
+	CHECK(AND(a, a, b) != AND(a, b, b));
 
-	assert(FOR_ALL(x, p(x)) == FOR_ALL(y, p(y)));
-	assert(FOR_ALL(x, FOR_SOME(x, p(x))) == FOR_ALL(y, FOR_SOME(x, p(x))));
-	assert(FOR_ALL(x, p(y)) != FOR_ALL(y, p(y)));
+	CHECK(FOR_ALL(x, p(x)) == FOR_ALL(y, p(y)));
+	CHECK(FOR_ALL(x, FOR_SOME(x, p(x))) == FOR_ALL(y, FOR_SOME(x, p(x))));
+	CHECK(FOR_ALL(x, p(y)) != FOR_ALL(y, p(y)));
 
 	Node shadowed = FOR_ALL(x, FOR_SOME(x, p(x)));
 	shadowed.SetQuantifiedObject(y);
-	assert(shadowed == FOR_ALL(y, FOR_SOME(x, p(x))));
+	CHECK(shadowed == FOR_ALL(y, FOR_SOME(x, p(x))));
 
 	Node lifted = OR(FOR_ALL(x, p(x)), p(x));
-	assert(BA_REDUCTION_CompoundQuantifiers(lifted).acted);
-	Object fresh_object(lifted.GetQuantObject());
-	assert(fresh_object != x);
-	assert(lifted.GetQuantifiedStatement() == OR(p(fresh_object), p(x)));
+	const ReductionInfo lift_reduction = BA_REDUCTION_CompoundQuantifiers(lifted);
+	CHECK(lift_reduction.acted);
+	CHECK(lifted.IsQuantifier());
+	if (lifted.IsQuantifier())
+	{
+		Object fresh_object(lifted.GetQuantObject());
+		CHECK(fresh_object != x);
+		CHECK(lifted.GetQuantifiedStatement() == OR(p(fresh_object), p(x)));
+	}
 
-	return 0;
+	CHECK(WffN(a) == 1);
+	CHECK(WffN(AND(a, b)) == 2);
+	CHECK(WffN(Node()) == 0);
+
+	return failures == 0 ? 0 : 1;
 }
