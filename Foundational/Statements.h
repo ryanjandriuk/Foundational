@@ -510,7 +510,7 @@ public:
 		data = CreateRef<ArbitraryPropositionalFunctionData>(repr, to_str_fn);
 	}
 
-	Node operator()(std::vector<Object> objects)
+	Node operator()(std::vector<Object> objects) const
 	{
 		if (type != NodeType::ArbitraryPropositionalFunction)
 		{
@@ -527,14 +527,14 @@ public:
 	}
 
 	template<typename... T>
-	Node operator()(std::vector<Object> objs, Object o, T... ts)
+	Node operator()(std::vector<Object> objs, Object o, T... ts) const
 	{
 		objs.push_back(o);
 		return operator()(objs, ts...);
 	}
 
 	template<typename... T>
-	Node operator()(Object o, T... ts)
+	Node operator()(Object o, T... ts) const
 	{
 		std::vector<Object> objs;
 		objs.push_back(o);
@@ -580,11 +580,7 @@ inline uint64_t WffN(const Expression& node)
 		}
 		return max + 1;
 	}
-}
-
-inline bool IsRealizationOf(const Expression& real, const Expression& ideal)
-{
-	
+	return 0;
 }
 
 

@@ -7,6 +7,7 @@ set(FOUNDATIONAL_SOURCES
     Foundational/Reductions.cpp
     Foundational/StatementUtil.cpp
     Foundational/Statements.cpp
+    Foundational/SetTheory.cpp
     Foundational/Reductions/BAReductions.cpp
 )
 
