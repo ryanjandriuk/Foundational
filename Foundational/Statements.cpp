@@ -627,11 +627,20 @@ void Node::SetQuantifiedObject(Node x)
 
 void Node::SetQuantifiedObject(Node x, Node obj_to_replace)
 {
+	// A nested quantifier that binds the same object shadows the object we
+	// are replacing. Its body belongs to that inner binding, so traversing
+	// into it would turn an alpha-renaming of an outer quantifier into a
+	// semantic change.
+	if (IsQuantifier() && GetQuantObject() == obj_to_replace)
+	{
+		return;
+	}
+
 	if (IsObject() && (*this == obj_to_replace))
 	{
 		*this = x;
+		return;
 	}
-
 	for (Node& subnode : subnodes)
 	{
 		subnode.SetQuantifiedObject(x, obj_to_replace);

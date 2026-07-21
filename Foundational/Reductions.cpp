@@ -82,13 +82,27 @@ ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
 				// get all other terms besides the quantifier
 				std::vector<Node> other_terms = node.subnodes;
 				other_terms.erase(other_terms.begin() + i);
+				// Freshen the binder before moving sibling terms into its scope.
+				// Without this, (Qx P(x)) OP R(x) captures the free x in R(x).
+				Object quantified_object(node.subnodes[i].GetQuantObject());
+				bool occurs_in_other_terms = false;
+				for (Node& other_term : other_terms)
+				{
+					occurs_in_other_terms |= CheckForObj(other_term, quantified_object);
+				}
 
-				// do something with the nodes in node.subnodes[i].subnodes like and them or or them based on 
-				// the node's type (the node given in the parameters lol) ryan goodnight i love you lets make some cool programs in
-				// the morning or after nooon whenever you wake up remember to stretch foodnight hmm yummy food...
-				// NEW NOTE: IF THE OTHER TERMS CONTAIN A QUANTED OBJ EQUAL TO THE CURRENT NODE'S QUANTED OBJ
-				// THEN RENAME IT TO A UNIQUE NAME
-				
+				if (occurs_in_other_terms)
+				{
+					Object unique_object(Node::GetUniqueObject());
+					Context context = node.GatherContext();
+					while (context.contains(unique_object))
+					{
+						unique_object = Object(Node::GetUniqueObject());
+					}
+
+					node.subnodes[i].SetQuantifiedObject(unique_object);
+				}
+
 				for (Node& other_term : other_terms)
 				{
 					QUANT_CheckUniqueQuants(other_term, node.subnodes[i].GetQuantObject());
