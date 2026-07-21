@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "FoundationalBase.h"
 #include "NodeData.h"
 #include <unordered_map>
@@ -219,10 +219,7 @@ public:
 	QuantifierStatementInfo GetQuantifierStatementInfo();
 
 	friend bool operator==(const Node& lhs, const Node& rhs);
-	friend bool operator<(Node lhs, Node rhs)
-	{
-		return !(lhs == rhs);
-	}
+	friend bool operator<(const Node& lhs, const Node& rhs);
 	// TODO: Make these op objects so that associative gathering takes place on expression creation
 	friend Node operator+(Node lhs, Node rhs)
 	{

@@ -141,10 +141,66 @@ namespace
 	}
 }
 
+namespace
+{
+	int CompareNodes(const Node& lhs, const Node& rhs)
+	{
+		if (lhs.type != rhs.type)
+		{
+			return static_cast<int>(lhs.type) < static_cast<int>(rhs.type) ? -1 : 1;
+		}
+
+		const auto compare_string = [](const std::wstring& first, const std::wstring& second)
+		{
+			if (first == second) return 0;
+			return first < second ? -1 : 1;
+		};
+
+		int comparison = 0;
+		switch (lhs.type)
+		{
+			case NodeType::ArbitraryProposition:
+				comparison = compare_string(lhs.PropName(), rhs.PropName());
+				break;
+			case NodeType::ArbitraryPropositionalFunction:
+				comparison = compare_string(lhs.GetPropFuncName(), rhs.GetPropFuncName());
+				break;
+			case NodeType::Object:
+				comparison = compare_string(lhs.GetObjectName(), rhs.GetObjectName());
+				break;
+			default:
+				break;
+		}
+		if (comparison != 0)
+		{
+			return comparison;
+		}
+
+		if (lhs.subnodes.size() != rhs.subnodes.size())
+		{
+			return lhs.subnodes.size() < rhs.subnodes.size() ? -1 : 1;
+		}
+		for (size_t i = 0; i < lhs.subnodes.size(); ++i)
+		{
+			comparison = CompareNodes(lhs.subnodes[i], rhs.subnodes[i]);
+			if (comparison != 0)
+			{
+				return comparison;
+			}
+		}
+		return 0;
+	}
+}
+
 bool operator==(const Node& lhs, const Node& rhs)
 {
 	BoundObjectPairs bindings;
 	return StructurallyEqual(lhs, rhs, bindings);
+}
+
+bool operator<(const Node& lhs, const Node& rhs)
+{
+	return CompareNodes(lhs, rhs) < 0;
 }
 
 uint64_t Node::unique_int = 0;
