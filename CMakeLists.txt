@@ -28,9 +28,16 @@ if (BUILD_TESTING)
     target_link_libraries(LogicReductionTests PRIVATE Foundational)
     add_test(NAME BooleanAndQuantifierReductions COMMAND LogicReductionTests)
 
+    add_executable(LogicReductionRuleTests tests/ReductionRuleTests.cpp)
+    target_link_libraries(LogicReductionRuleTests PRIVATE Foundational)
+    add_test(NAME IndividualReductionRules COMMAND LogicReductionRuleTests)
+
     add_executable(LogicSetTheoryTests tests/SetTheoryTests.cpp)
     target_link_libraries(LogicSetTheoryTests PRIVATE Foundational)
     add_test(NAME SetTheoryDefinitions COMMAND LogicSetTheoryTests)
+
+    add_test(NAME MainStatements COMMAND Logic)
+    set_tests_properties(MainStatements PROPERTIES TIMEOUT 60)
 endif()
 
 if (MSVC)

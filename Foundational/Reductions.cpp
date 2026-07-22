@@ -162,11 +162,8 @@ bool r_QUANT_REDUCTION_Idempotent(
 					if (part.subnodes[i].GenerateQuantifiedStatement(obj, quanted_obj) == part.subnodes[j])
 					{
 						part.RemoveSubnode(j);
-						acted = true;
-						if (BA_REDUCTION_Cleanup(part))
-						{
-							return acted;
-						}
+						BA_REDUCTION_Cleanup(part);
+						return true;
 					}
 				}
 			}
@@ -200,7 +197,7 @@ ReductionInfo QUANT_REDUCTION_Idempotent(Node& node)
 		QuantifierStatementInfo quant_info = node.GetQuantifierStatementInfo();
 		Node& quant_statement = *quant_info.quantified_statement;
 
-		info.acted = false;// r_QUANT_REDUCTION_Idempotent(quanted_obj, quant_info, node, quant_statement);
+		info.acted = r_QUANT_REDUCTION_Idempotent(quanted_obj, quant_info, node, quant_statement);
 	} 
 	info.info.push_back(node);
 

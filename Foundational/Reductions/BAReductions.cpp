@@ -250,6 +250,9 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 							}
 							info.acted = true;
 							BA_REDUCTION_Cleanup(node);
+							// The erased child invalidates node.subnodes[j]; re-evaluate this index.
+							j--;
+							break;
 						}
 						else if (IsOppositeOf(node.subnodes[i], node.subnodes[j].subnodes[j_sub_ix]))
 						{
@@ -284,6 +287,9 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 							}
 							info.acted = true;
 							BA_REDUCTION_Cleanup(node);
+							// The erased child invalidates node.subnodes[j]; re-evaluate this index.
+							j--;
+							break;
 						}
 						else if (IsOppositeOf(node.subnodes[i], node.subnodes[j].subnodes[j_sub_ix]))
 						{
@@ -412,13 +418,7 @@ ReductionInfo BA_REDUCTION_PredistributiveAbsorption(Node& node)
 				{
 					if (std::find(reducedTerm.subnodes.begin(), reducedTerm.subnodes.end(), cterm) == reducedTerm.subnodes.end())
 					{
-						for (auto itct = commonTerms.begin(); itct != commonTerms.end(); ++itct)
-						{
-							if (*itct == cterm)
-							{
-								commonTerms.erase(itct);
-							}
-						}
+						commonTerms.erase(cterm);
 					}
 				}
 
@@ -559,22 +559,11 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 								node.subnodes[p1] = AND(p1_subs_minusC);
 								node.subnodes.erase(node.subnodes.begin() + p2);
 
-								// redo with reduced node
-								p1 = 0;
-								p2 = 1;
-								p1_subix = 0;
-								p2_subix = 0;
-
 								BA_REDUCTION_Cleanup(node.subnodes[p1]);	// in case p1_subs_minusC is singular
-								if (BA_REDUCTION_Cleanup(node))
-								{
-									info.acted = true;
-									info.info.push_back(node);
-									return info; // in case that was the only stuff in node
-								}
-
+								BA_REDUCTION_Cleanup(node);
 								info.acted = true;
-								continue; // any terms that equal p1_subs_minusC will be reduced in absorption: A + A~B + AB = A (absorption 2x)
+								info.info.push_back(node);
+								return info;
 							}
 
 							std::vector<Node> p1p2_union;
@@ -654,22 +643,11 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 								node.subnodes[p1] = OR(p1_subs_minusC);
 								node.subnodes.erase(node.subnodes.begin() + p2);
 
-								// redo with reduced node
-								p1 = 0;
-								p2 = 1;
-								p1_subix = 0;
-								p2_subix = 0;
-
 								BA_REDUCTION_Cleanup(node.subnodes[p1]);	// in case p1_subs_minusC is singular
-								if (BA_REDUCTION_Cleanup(node))
-								{
-									info.acted = true;
-									info.info.push_back(node);
-									return info; // in case that was the only stuff in node
-								}
-
+								BA_REDUCTION_Cleanup(node);
 								info.acted = true;
-								continue; // any terms that equal p1_subs_minusC will be reduced in absorption: A + A~B + AB = A (absorption 2x)
+								info.info.push_back(node);
+								return info;
 							}
 
 							std::vector<Node> p1p2_union;

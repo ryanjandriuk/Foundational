@@ -69,7 +69,6 @@ void TestCases0()
 	Proposition F(false);
 	Proposition T(true);
 
-
 	std::wcout << "\nDouble Negation:\n";
 	TEST(NOT(NOT(b)), b);
 
@@ -183,10 +182,9 @@ int main()
 	PropositionalFunction E('E');
 	Predicate In(L"\x2208", InlineRelationToString);
 	Predicate LessThan(L"<", InlineRelationToString);
-
+	
 	TestCases0();
 
-	/*
 	std::wcout << "Compound Quantifiers\n";
 	TEST(
 		OR(Q(z), Q(y), FOR_ALL(x, P(x))),
@@ -361,10 +359,9 @@ int main()
 		FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(AND(P(z, x), P(x, x)), Q(y, x)))))
 	);
 
-	/*TEST(
+	TEST(
 		FOR_ALL(x, FOR_ALL(y, In(x, y)))
 	);
-
 	TEST(
 		IS_TRANSITIVE(LessThan)
 	);
@@ -374,10 +371,10 @@ int main()
 			FOR_ALL(z, FOR_SOME(w, OR(P(w)* Q(z), R(w)* S(z)))),
 			FOR_SOME(x, FOR_ALL(y, OR(P(x)* Q(y), R(x)* S(y))))
 		)
-	);*/
+	);
 
 
-	/*TEST(
+	TEST(
 		IMPLIES(LessThan(y, z),
 			IMPLIES(AND(LessThan(x, y), IS_TRANSITIVE(LessThan)), LessThan(x, z))
 		)
@@ -392,7 +389,7 @@ int main()
 				)
 			)))
 		)
-	);*/
+	);
 
 	std::cin.get();
 }
