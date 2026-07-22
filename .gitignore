@@ -494,3 +494,7 @@ CMakeUserPresets.json
 *.vcxproj.filters
 *.tcl
 *.sln
+
+# CMake build trees
+/build/
+/build-ninja/

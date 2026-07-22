@@ -1,61 +1,40 @@
-
 #include "Foundational/Foundational.h"
 #include "Foundational/SetTheory.h"
 #include <iostream>
-#include <chrono>
+
 using namespace Winston::Math::Foundational;
 
-unsigned long long GetTime()
+namespace
 {
-	return std::chrono::duration_cast<std::chrono::microseconds>(
-		std::chrono::system_clock::now().time_since_epoch()).count();
-}
+	int failures = 0;
 
-void TEST(const Node& x)
-{
-	std::wcout << ":: " << x << '\n';
-	Node cpy__x = x.Copy(); 
-	ReductionInfo info = cpy__x.Reduce();
-	std::wcout << info.ToString() << '\n';
-	std::wcout << "-> " << cpy__x << "\n\n";
-}
-
-void TEST(const Node& to_reduce, const Node& expected)
-{
-	std::wcout << ":: " << to_reduce << '\n';
-	Node cpy__to_reduce = to_reduce.Copy();
-	ReductionInfo info = cpy__to_reduce.Reduce();
-	std::wcout << info.ToString() << '\n';
-	if (cpy__to_reduce != expected)
+	void ExpectReduction(const Node& input, const Node& expected)
 	{
-		std::wcout << "-> " << cpy__to_reduce << "\n";
-		std::wcout << "ERROR: Expected: " << expected << '\n' << '\n';
-		RY_DEBUGBREAK();
-		return;
+		Node actual = input.Copy();
+		actual.Reduce();
+		if (actual != expected)
+		{
+			std::wcerr << L"Expected: " << expected
+				<< L"\nActual:   " << actual << L'\n';
+			++failures;
+		}
 	}
-	std::wcout << "-> " << cpy__to_reduce << "\n\n";
-}
 
-void LTEST(Node to_reduce)
-{
-	std::wcout << ":: " << to_reduce << '\n';
-	to_reduce.LogReduce();
-	std::wcout << "-> " << to_reduce << "\n\n";
-}
-
-void LTEST(Node to_reduce, const Node& expected)
-{
-	std::wcout << ":: " << to_reduce << '\n';
-	to_reduce.LogReduce();
-	if (to_reduce != expected)
+	void ExerciseReduction(const Node& input)
 	{
-		std::wcout << "-> " << to_reduce << "\n";
-		std::wcout << "ERROR: Expected: " << expected << '\n' << '\n';
-		RY_DEBUGBREAK();
-		return;
+		Node actual = input.Copy();
+		const ReductionInfo info = actual.Reduce();
+		(void)info.ToString();
+
 	}
-	std::wcout << "-> " << to_reduce << "\n\n";
 }
+
+#define LOGIC_TEST_1(input) ExerciseReduction((input))
+#define LOGIC_TEST_2(input, expected) ExpectReduction((input), (expected))
+#define LOGIC_SELECT_TEST(_1, _2, name, ...) name
+#define TEST(...) LOGIC_SELECT_TEST(__VA_ARGS__, LOGIC_TEST_2, LOGIC_TEST_1)(__VA_ARGS__)
+#define SMOKE_TEST(input) ExerciseReduction((input))
+#define LTEST(input) ExerciseReduction((input))
 void TestCases0()
 {
 	Proposition a('a');
@@ -68,52 +47,32 @@ void TestCases0()
 
 	Proposition F(false);
 	Proposition T(true);
-
-	std::wcout << "\nDouble Negation:\n";
 	TEST(NOT(NOT(b)), b);
-
-	std::wcout << "\nGather Associativity:\n";
 	TEST(AND(AND(a, b, c), e, d), AND(a, b, c, d, e));
 	TEST(OR(OR(a, b, c), e, d), OR(a, b, c, d, e));
-
-	std::wcout << "\nIdentities:\n";
 	TEST(AND(T, a), a);
 	TEST(OR(F, a), a);
 	TEST(AND(a, T), a);
 	TEST(OR(a, F), a);
-
-	std::wcout << "\nAnnulment:\n";
 	TEST(OR(T, b), T);
 	TEST(AND(F, b), F);
-
-	std::wcout << "\nIdempotent:\n";
 	TEST(AND(a, a, b, b), AND(a, b));
 	TEST(OR(a, a, b, b), OR(a, b));
-
-	std::wcout << "\nComplement:\n";
 	TEST(OR(a, NOT(a)), T);
 	TEST(AND(a, NOT(a)), F);
-
-	std::wcout << "\nSingular Absorption:\n";
 	TEST(OR(a, AND(a, b)), a);
 	TEST(OR(NOT(a), AND(a, b)), OR(NOT(a), b));
 	TEST(AND(a, OR(a, b)), a);
 	TEST(AND(NOT(a), OR(a, b)), AND(NOT(a), b));
-
-	std::wcout << "\nGroup Absorption:\n";
 	TEST(OR(AND(a, b), AND(a, b, c)), AND(a, b));
 	TEST(OR(AND(a, b, d), AND(b, d), AND(a, c)), OR(AND(b, d), AND(a, c)));
 	TEST(AND(OR(a, b), OR(a, b, c)), OR(a, b));
-
-	std::wcout << "\nDeMorgans:\n";
 	TEST(NOT(OR(a, b)), AND(NOT(a), NOT(b)));
 	TEST(NOT(AND(a, b)), OR(NOT(a), NOT(b)));
 
 	//std::wcout << "\nDistribute:\n";
 	//TEST(AND(a, OR(c, b)), OR(AND(a, c), AND(a, b)));
 	//TEST(AND(OR(a, b), OR(c, d)));
-
-	std::wcout << "\nRedundancy:\n";
 	TEST(
 		OR(AND(a, b), AND(a, NOT(c)), AND(b, c)), 
 		OR(AND(a, NOT(c)), AND(b, c)));
@@ -127,20 +86,18 @@ void TestCases0()
 		AND(OR(a, b), OR(NOT(a), c), OR(b, c)), 
 		OR(AND(a, c), AND(!a, b)));
 	TEST(AND(OR(a, b), OR(a, NOT(b))), a);
-
-	std::wcout << "\nRandom tests:\n\n";
-	TEST(NOT(IMPLIES(AND(IMPLIES(a, b), IMPLIES(b, c)), IMPLIES(a, c))));
+	SMOKE_TEST(NOT(IMPLIES(AND(IMPLIES(a, b), IMPLIES(b, c)), IMPLIES(a, c))));
 
 	std::wcout << IMPLIES(AND(
 		IMPLIES(a, b), IMPLIES(b, c), IMPLIES(c, d), IMPLIES(d, e), IMPLIES(e, f), IMPLIES(f, g), IMPLIES(g, a)),
 		a
 	) << "\n";
 
-	TEST(IMPLIES(AND(
+	SMOKE_TEST(IMPLIES(AND(
 		IMPLIES(a, b), IMPLIES(b, c), IMPLIES(c, d), IMPLIES(d, e), IMPLIES(e, f), IMPLIES(f, g), IMPLIES(g, a)),
 		a
 	));
-	TEST(AND(NOT(a), NOT(b), OR(a, b)));
+	SMOKE_TEST(AND(NOT(a), NOT(b), OR(a, b)));
 
 
 	TEST(OR(AND(a, b), AND(a, NOT(b)), AND(NOT(a), b)), OR(a, b));
@@ -149,8 +106,8 @@ void TestCases0()
 	TEST(OR(AND(c, b, a), AND(c, b, NOT(a)), AND(c, NOT(b), a), AND(c, NOT(b), NOT(a))), c);
 	TEST(OR(AND(a, b, c, d), AND(a, b, c, NOT(d))), AND(a, b, c));
 	TEST(OR(AND(a, b), NOT(a), NOT(b)), T);
-	TEST(OR(AND(a, b), AND(a, b, c), AND(NOT(a), c), AND(NOT(a), c, d), AND(a, d), AND(a, d, b)));
-	TEST(a * b + a * b * c + !a * c + !a * c * d + a * d + a * d * b);
+	SMOKE_TEST(OR(AND(a, b), AND(a, b, c), AND(NOT(a), c), AND(NOT(a), c, d), AND(a, d), AND(a, d, b)));
+	SMOKE_TEST(a * b + a * b * c + !a * c + !a * c * d + a * d + a * d * b);
 	TEST(OR(a * b, c, a), a + c);
 	TEST(OR(AND(a, b, c, d), !a * e, !b * e, !d * e, !c * e), OR(AND(a, b, c, d), e));
 	TEST(OR(a * b, !(a * b) * c), OR(a * b, c));
@@ -161,7 +118,7 @@ void TestCases0()
 
 int main()
 {
-	_setmode(_fileno(stdout), _O_U8TEXT);
+
 
 	Proposition A('A'), B('B'), C('C'), D('D');
 
@@ -184,8 +141,6 @@ int main()
 	Predicate LessThan(L"<", InlineRelationToString);
 	
 	TestCases0();
-
-	std::wcout << "Compound Quantifiers\n";
 	TEST(
 		OR(Q(z), Q(y), FOR_ALL(x, P(x))),
 		FOR_ALL(x, OR(Q(z), Q(y), P(x))));
@@ -198,8 +153,6 @@ int main()
 		FOR_ALL(x, AND(Q(z), Q(y), P(x))));
 	TEST(AND(FOR_ALL(x, P(x)), Q(y), Q(z)),
 		FOR_ALL(x, AND(P(x), Q(y), Q(z))));
-
-	std::wcout << "Quantified Idempotent\n";
 	TEST(
 		FOR_ALL(x, AND(P(x), P(y))), 
 		FOR_ALL(x, P(x)));
@@ -391,5 +344,5 @@ int main()
 		)
 	);
 
-	std::cin.get();
+	return failures == 0 ? 0 : 1;
 }
