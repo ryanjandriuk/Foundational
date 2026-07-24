@@ -19,7 +19,7 @@ struct ArbitraryPropositionData : public NodeData
 		}
 	}
 	ArbitraryPropositionData(char _name) : name(std::wstring(1, _name)) {}
-	ArbitraryPropositionData(ArbitraryPropositionData& apd) : name(apd.name) {}
+	ArbitraryPropositionData(const ArbitraryPropositionData& apd) : name(apd.name) {}
 
 	std::wstring name;
 };
@@ -41,7 +41,7 @@ struct ArbitraryPropositionalFunctionData : public NodeData
 		: name(std::wstring(1, _name))
 		, ToString(_ToString) {}
 
-	ArbitraryPropositionalFunctionData(ArbitraryPropositionalFunctionData& apfd)
+	ArbitraryPropositionalFunctionData(const ArbitraryPropositionalFunctionData& apfd)
 		: name(apfd.name)
 		, ToString(apfd.ToString) {}
 
@@ -64,7 +64,7 @@ struct ObjectData : public NodeData
 
 	std::wstring name;
 
-	bool operator==(ObjectData& other)
+	bool operator==(const ObjectData& other) const
 	{
 		return name == other.name;
 	}

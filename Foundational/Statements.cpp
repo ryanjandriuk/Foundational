@@ -9,12 +9,12 @@ namespace
 	using BoundObjectPair = std::pair<std::wstring, std::wstring>;
 	using BoundObjectPairs = std::vector<BoundObjectPair>;
 
-	std::optional<size_t> FindBinding(
+	std::optional<std::size_t> FindBinding(
 		const BoundObjectPairs& bindings,
 		const std::wstring& object_name,
 		bool use_left_name)
 	{
-		for (size_t i = bindings.size(); i > 0; --i)
+		for (std::size_t i = bindings.size(); i > 0; --i)
 		{
 			const BoundObjectPair& binding = bindings[i - 1];
 			const std::wstring& bound_name = use_left_name ? binding.first : binding.second;
@@ -36,7 +36,7 @@ namespace
 		const Node& rhs,
 		BoundObjectPairs& bindings)
 	{
-		for (size_t i = 0; i < lhs.subnodes.size(); ++i)
+		for (std::size_t i = 0; i < lhs.subnodes.size(); ++i)
 		{
 			if (!StructurallyEqual(lhs.subnodes[i], rhs.subnodes[i], bindings))
 			{
@@ -55,7 +55,7 @@ namespace
 		for (const Node& lhs_child : lhs.subnodes)
 		{
 			bool found_match = false;
-			for (size_t i = 0; i < rhs.subnodes.size(); ++i)
+			for (std::size_t i = 0; i < rhs.subnodes.size(); ++i)
 			{
 				if (!matched[i] && StructurallyEqual(lhs_child, rhs.subnodes[i], bindings))
 				{
@@ -180,7 +180,7 @@ namespace
 		{
 			return lhs.subnodes.size() < rhs.subnodes.size() ? -1 : 1;
 		}
-		for (size_t i = 0; i < lhs.subnodes.size(); ++i)
+		for (std::size_t i = 0; i < lhs.subnodes.size(); ++i)
 		{
 			comparison = CompareNodes(lhs.subnodes[i], rhs.subnodes[i]);
 			if (comparison != 0)
@@ -203,7 +203,7 @@ bool operator<(const Node& lhs, const Node& rhs)
 	return CompareNodes(lhs, rhs) < 0;
 }
 
-uint64_t Node::unique_int = 0;
+std::uint64_t Node::unique_int = 0;
 
 ReductionInfo Node::Reduce(Node& original)
 {
@@ -731,7 +731,7 @@ QuantifierStatementInfo Node::GetQuantifierStatementInfo()
 {
 	if (!IsQuantifier())
 	{
-		throw ("What");
+		throw std::logic_error("Cannot inspect quantifier information on a non-quantifier Node.");
 	}
 
 	QuantifierStatementInfo info;

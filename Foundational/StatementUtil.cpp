@@ -117,7 +117,7 @@ bool AllOfQuantType(Context objects, QuantifierStatementInfo info, NodeType quan
 {
 	if ((quant_type != NodeType::ExistentialQuantifier) && (quant_type != NodeType::UniversalQuantifier))
 	{
-		throw "ERROR";
+		throw std::invalid_argument("Expected a universal or existential quantifier type.");
 	}
 	for (const Object& n : objects)
 	{
@@ -154,7 +154,7 @@ bool QuantifiersCommute(const Node& x)
 {
 	if (!x.IsQuantifier() || !x.GetQuantifiedStatement().IsQuantifier())
 	{
-		throw "Checking quantifier commutativity of non quantifiers!";
+		throw std::invalid_argument("Quantifier commutativity requires two nested quantifiers.");
 	}
 
 	if (x.type == x.GetQuantifiedStatement().type) return true;
@@ -176,7 +176,7 @@ NodeType OppositeType(NodeType x)
 {
 	if (x == NodeType::BooleanAnd) return NodeType::BooleanOr;
 	if (x == NodeType::BooleanOr) return NodeType::BooleanAnd;
-	throw "x does not have an opposite type!";
+	throw std::invalid_argument("Only BooleanAnd and BooleanOr have opposite types.");
 }
 
 template<typename T>

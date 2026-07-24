@@ -26,7 +26,7 @@ InlineRelationToString(std::wstring name, const std::vector<Node>& subnodes)
 {
 	if (subnodes.size() != 2)
 	{
-		throw "Inline relation only works for 2 subnodes";
+		throw std::invalid_argument("Inline relations require exactly two operands.");
 	}
 	std::wstring str;
 	str += L"(";

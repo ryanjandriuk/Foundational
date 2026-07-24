@@ -1,5 +1,7 @@
 #include "Foundational/Foundational.h"
 #include <iostream>
+#include <stdexcept>
+#include <type_traits>
 
 using namespace Winston::Math::Foundational;
 
@@ -15,9 +17,26 @@ namespace
 			++failures;
 		}
 	}
+	template<typename Exception, typename Function>
+	void CheckThrows(Function&& function, const char* expression, int line)
+	{
+		try
+		{
+			function();
+			Check(false, expression, line);
+		}
+		catch (const Exception&)
+		{
+		}
+		catch (...)
+		{
+			Check(false, expression, line);
+		}
+	}
 }
 
 #define CHECK(expression) Check((expression), #expression, __LINE__)
+#define CHECK_THROWS(exception, expression) CheckThrows<exception>([&]() { (void)(expression); }, #expression, __LINE__)
 
 int main()
 {
@@ -55,6 +74,30 @@ int main()
 	CHECK(WffN(Node()) == 0);
 	CHECK(Truth == Proposition(true));
 	CHECK(Falsity == Proposition(false));
+
+	const Node const_proposition = a;
+	static_assert(std::is_same_v<
+		decltype(const_proposition.GetPropData()),
+		const ArbitraryPropositionData&>);
+
+	CHECK_THROWS(std::logic_error, a.GetObjectName());
+	CHECK_THROWS(std::logic_error, a.GetQuantObject());
+	CHECK_THROWS(
+		std::logic_error,
+		Node(NodeType::UniversalQuantifier, {x}).GetQuantifiedStatement());
+
+	ExpressionSize empty_size;
+	CHECK(empty_size.ToString() == L"()");
+	CHECK(AND(std::vector<Node>{}) == Truth);
+	CHECK(OR(std::vector<Node>{}) == Falsity);
+	CHECK(Node(NodeType::BooleanAnd, {}).ToString() == TruthName);
+	CHECK(Node(NodeType::BooleanOr, {}).ToString() == FalsityName);
+	CHECK_THROWS(
+		std::logic_error,
+		Node(NodeType::BooleanNot, {}).ToString());
+	CHECK_THROWS(
+		std::logic_error,
+		Node(NodeType::BooleanImplies, {a}).ToString());
 
 	return failures == 0 ? 0 : 1;
 }

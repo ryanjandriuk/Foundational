@@ -56,16 +56,18 @@ struct ExpressionSize
 
 	std::wstring ToString() const
 	{
-		std::wstring str;
-		str += L'(';
-		for (int i = 0; i < m_size.size() - 1; i++)
+		std::wstring str = L"(";
+		for (std::size_t i = 0; i < m_size.size(); ++i)
 		{
-			str += std::to_wstring(m_size[i]) + L", ";
+			if (i != 0)
+			{
+				str += L", ";
+			}
+			str += std::to_wstring(m_size[i]);
 		}
-		str += std::to_wstring(m_size[m_size.size() - 1]) + L')';
+		str += L')';
 		return str;
 	}
-
 	std::uint32_t& operator[](std::size_t ix)
 	{
 		while (ix >= m_size.size())
@@ -132,39 +134,70 @@ public:
 	}
 	std::wstring PropName() const
 	{
-		if (type != NodeType::ArbitraryProposition) throw "wyd";
-
-		return static_cast<ArbitraryPropositionData*>(data.get())->name;
+		return GetPropData().name;
 	}
-	ArbitraryPropositionData& GetPropData() const
+	ArbitraryPropositionData& GetPropData()
 	{
+		if (!IsAtomicProp())
+		{
+			throw std::logic_error("Node is not an arbitrary proposition.");
+		}
 		return *static_cast<ArbitraryPropositionData*>(data.get());
+	}
+	const ArbitraryPropositionData& GetPropData() const
+	{
+		if (!IsAtomicProp())
+		{
+			throw std::logic_error("Node is not an arbitrary proposition.");
+		}
+		return *static_cast<const ArbitraryPropositionData*>(data.get());
 	}
 
 	std::wstring GetPropFuncName() const
 	{
-		if (type != NodeType::ArbitraryPropositionalFunction) std::cout << "wyd1\n";
-
-		return static_cast<ArbitraryPropositionalFunctionData*>(data.get())->name;
+		return GetPropFuncData().name;
 	}
 	std::vector<Node> GetPropFuncParameters() const
 	{
-		if (type != NodeType::ArbitraryPropositionalFunction) std::cout << "wyd3\n";
-
+		GetPropFuncData();
 		return subnodes;
 	}
-	ArbitraryPropositionalFunctionData& GetPropFuncData() const
+	ArbitraryPropositionalFunctionData& GetPropFuncData()
 	{
+		if (!IsPropFunc())
+		{
+			throw std::logic_error("Node is not a propositional function.");
+		}
 		return *static_cast<ArbitraryPropositionalFunctionData*>(data.get());
+	}
+	const ArbitraryPropositionalFunctionData& GetPropFuncData() const
+	{
+		if (!IsPropFunc())
+		{
+			throw std::logic_error("Node is not a propositional function.");
+		}
+		return *static_cast<const ArbitraryPropositionalFunctionData*>(data.get());
 	}
 
 	std::wstring GetObjectName() const
 	{
-		return static_cast<ObjectData*>(data.get())->name;
+		return GetObjectData().name;
 	}
-	ObjectData& GetObjectData() const
+	ObjectData& GetObjectData()
 	{
+		if (!IsObject())
+		{
+			throw std::logic_error("Node is not an object.");
+		}
 		return *static_cast<ObjectData*>(data.get());
+	}
+	const ObjectData& GetObjectData() const
+	{
+		if (!IsObject())
+		{
+			throw std::logic_error("Node is not an object.");
+		}
+		return *static_cast<const ObjectData*>(data.get());
 	}
 
 	std::wstring GetQuantObjectName() const
@@ -173,31 +206,32 @@ public:
 	}
 	Node& GetQuantObject()
 	{
-		if (IsQuantifier())
-		{
-			return subnodes[0];
-		}
-		RY_CORE_ERROR("Getting quant object from non-quantifier node.");
-		throw;
+		ValidateQuantifier();
+		return subnodes[0];
 	}
 	const Node& GetQuantObject() const
 	{
-		if (IsQuantifier())
-		{
-			return subnodes[0];
-		}
-		RY_CORE_ERROR("Getting quant object from non-quantifier node.");
-		throw;
+		ValidateQuantifier();
+		return subnodes[0];
 	}
 	const Node& GetQuantifiedStatement() const
 	{
+		ValidateQuantifier();
 		return subnodes[1];
 	}
 	Node& GetQuantifiedStatement()
 	{
+		ValidateQuantifier();
 		return subnodes[1];
 	}
 
+	void ValidateQuantifier() const
+	{
+		if (!IsQuantifier() || subnodes.size() != 2 || !subnodes[0].IsObject())
+		{
+			throw std::logic_error("Node is not a well-formed quantifier.");
+		}
+	}
 	Context GatherContext() const;
 	std::set<Object> QuantifiedObjects() const;
 
@@ -285,6 +319,7 @@ public:
 		switch (type)
 		{
 			case NodeType::BooleanAnd:
+				if (subnodes.empty()) return TruthName;
 				str += L'(' + subnodes[0].ToString();
 				for (int i = 1; i < subnodes.size(); i++)
 				{
@@ -294,6 +329,7 @@ public:
 				break;
 
 			case NodeType::BooleanOr:
+				if (subnodes.empty()) return FalsityName;
 				str += L'(' + subnodes[0].ToString();
 				for (int i = 1; i < subnodes.size(); i++)
 				{
@@ -304,14 +340,17 @@ public:
 				break;
 
 			case NodeType::BooleanNot:
+				if (subnodes.size() != 1) throw std::logic_error("BooleanNot requires exactly one operand.");
 				str += L'\xac' + subnodes[0].ToString();
 				break;
 
 			case NodeType::BooleanImplies:
+				if (subnodes.size() != 2) throw std::logic_error("BooleanImplies requires exactly two operands.");
 				str += L'(' + subnodes[0].ToString() + L" \x21d2 " + subnodes[1].ToString() + L')';
 				break;
 
 			case NodeType::BooleanEquivalent:
+				if (subnodes.size() != 2) throw std::logic_error("BooleanEquivalent requires exactly two operands.");
 				str += L'(' + subnodes[0].ToString() + L" \x21d4 " + subnodes[1].ToString() + L')';
 				break;
 
@@ -373,7 +412,7 @@ public:
 		subnodes.insert(subnodes.begin() + ix, node);
 	}
 
-	static uint64_t unique_int;
+	static std::uint64_t unique_int;
 	static Node GetUniqueObject()
 	{
 		Node::unique_int++;
@@ -471,7 +510,7 @@ public:
 	{
 		if (n.type != NodeType::Object)
 		{
-			throw "ERROR!";
+			throw std::invalid_argument("Cannot construct an Object from a non-object Node.");
 		}
 		PasteNode(*this, n);
 	}
@@ -514,7 +553,7 @@ public:
 	{
 		if (type != NodeType::ArbitraryPropositionalFunction)
 		{
-			throw "wyd";
+			throw std::logic_error("Node is not a propositional function.");
 		}
 
 		Node cpy = Copy();
@@ -556,13 +595,13 @@ struct QuantifierStatementInfo
 	{}
 
 	Node* quantified_statement; // Pxy
-	uint16_t num_existentials; // number of existentials between Qx and Pxy
-	uint16_t num_universals; // number of universals between Qx and Pxy
+	std::uint16_t num_existentials; // number of existentials between Qx and Pxy
+	std::uint16_t num_universals; // number of universals between Qx and Pxy
 
 	std::unordered_map<Object, NodeType, NodeHashFn> quant_types;
 };
 
-inline uint64_t WffN(const Expression& node)
+inline std::uint64_t WffN(const Expression& node)
 {
 	if (node.IsPropFunc() || node.IsAtomicProp() || node.IsObject())
 	{
@@ -571,10 +610,10 @@ inline uint64_t WffN(const Expression& node)
 
 	if (node.subnodes.size() != 0)
 	{
-		uint64_t max = 0;
+		std::uint64_t max = 0;
 		for (const Node& subnode : node.subnodes)
 		{
-			uint64_t n_s = WffN(subnode);
+			std::uint64_t n_s = WffN(subnode);
 			if (n_s > max)
 				max = n_s;
 		}
@@ -596,6 +635,7 @@ inline Node NOT(Node a)
 // base case
 inline Node AND(std::vector<Node> children)
 {
+	if (children.empty()) return Truth;
 	return Node(NodeType::BooleanAnd, children);
 }
 
@@ -638,6 +678,7 @@ constexpr Node AND(Node a, Ts... moreNodes)
 
 inline Node OR(std::vector<Node> children)
 {
+	if (children.empty()) return Falsity;
 	/*std::vector<Node> newChildren;
 	for (Node child : children)
 	{
