@@ -1,7 +1,7 @@
 #pragma once
 #include "Statements.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 	bool NodeIsFalse(Node);
 	bool NodeIsTrue(Node);
@@ -27,5 +27,4 @@ WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
 	bool VectorContains(const std::vector<T>& vec, const T& o);
 
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
-
+FOUNDATIONAL_NAMESPACE_END

@@ -1,6 +1,6 @@
 #include "StatementUtil.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 bool NodeIsFalse(Node node)
 {
@@ -186,4 +186,4 @@ inline bool VectorContains(const std::vector<T>& vec, const T& o)
 }
 
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

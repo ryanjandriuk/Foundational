@@ -1,7 +1,7 @@
 #pragma once
 #include "FoundationalBase.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 struct NodeData {};
 struct ArbitraryPropositionData : public NodeData
@@ -75,4 +75,4 @@ struct ObjectData : public NodeData
 	}
 };
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

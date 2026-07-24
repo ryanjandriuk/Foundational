@@ -2,7 +2,7 @@
 #include "Statements.h"
 #include "ReductionInfo.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 	
 	// FIRST ORDER:
 	ReductionInfo QUANT_REDUCTION_Independence(Node&); // when a quantified statement becomes independent of the quantifier
@@ -18,6 +18,6 @@ WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
 	ReductionInfo DEF_LogicalImplication(Node&);
 	ReductionInfo DEF_LogicalEquivalence(Node&);
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END
 
 #include "Reductions/BAReductions.h"

@@ -2,7 +2,7 @@
 #include "Reductions.h"
 #include "Statements.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 extern const Object x;
 extern const Object y;
@@ -16,4 +16,4 @@ extern const Node AxiomOfUnion;
 extern const Node DefinitionOfSubset;
 extern const Node AxiomOfPowerset;
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

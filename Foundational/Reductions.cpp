@@ -1,7 +1,7 @@
 #include "Reductions.h"
 #include "Statements.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 ReductionInfo QUANT_REDUCTION_Independence(Node& node)
 {
@@ -361,5 +361,4 @@ ReductionInfo DEF_LogicalEquivalence(Node& node)
 	return info;
 }
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
-
+FOUNDATIONAL_NAMESPACE_END

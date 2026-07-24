@@ -2,8 +2,9 @@
 #include <iostream>
 #include <stdexcept>
 #include <type_traits>
+#include <unordered_set>
 
-using namespace Winston::Math::Foundational;
+using namespace Foundational;
 
 namespace
 {
@@ -54,6 +55,24 @@ int main()
 	CHECK(FOR_ALL(x, FOR_SOME(x, p(x))) == FOR_ALL(y, FOR_SOME(x, p(x))));
 	CHECK(FOR_ALL(x, p(y)) != FOR_ALL(y, p(y)));
 
+	const NodeHashFn hash;
+	CHECK(hash(a) != hash(b));
+	CHECK(hash(Object('x')) != hash(Object('y')));
+	CHECK(hash(AND(a, b)) == hash(AND(b, a)));
+	CHECK(hash(FOR_ALL(x, p(x))) == hash(FOR_ALL(y, p(y))));
+	CHECK(
+		hash(FOR_ALL(x, FOR_SOME(x, p(x))))
+		== hash(FOR_ALL(y, FOR_SOME(x, p(x)))));
+
+	std::unordered_set<Node, NodeHashFn> unique_nodes;
+	unique_nodes.insert(a);
+	unique_nodes.insert(b);
+	unique_nodes.insert(AND(a, b));
+	unique_nodes.insert(AND(b, a));
+	unique_nodes.insert(FOR_ALL(x, p(x)));
+	unique_nodes.insert(FOR_ALL(y, p(y)));
+	CHECK(unique_nodes.size() == 4);
+
 	Node shadowed = FOR_ALL(x, FOR_SOME(x, p(x)));
 	shadowed.SetQuantifiedObject(y);
 	CHECK(shadowed == FOR_ALL(y, FOR_SOME(x, p(x))));
@@ -82,6 +101,7 @@ int main()
 
 	CHECK_THROWS(std::logic_error, a.GetObjectName());
 	CHECK_THROWS(std::logic_error, a.GetQuantObject());
+	CHECK_THROWS(std::invalid_argument, a.SetQuantifiedObject(x));
 	CHECK_THROWS(
 		std::logic_error,
 		Node(NodeType::UniversalQuantifier, {x}).GetQuantifiedStatement());

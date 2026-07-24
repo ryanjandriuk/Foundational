@@ -1,6 +1,6 @@
 #include "BAReductions.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 
 ReductionInfo BA_REDUCTION_DoubleNegation(Node& node)
@@ -714,4 +714,4 @@ bool BA_REDUCTION_AttemptNegation(Node& node)
 	return false;
 }
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

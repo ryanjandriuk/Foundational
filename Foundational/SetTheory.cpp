@@ -1,6 +1,6 @@
 #include "SetTheory.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 const Object x('x');
 const Object y('y');
@@ -29,4 +29,4 @@ const Node AxiomOfPowerset = FOR_ALL(z, FOR_SOME(y, FOR_SOME(x,
 	)
 )));
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

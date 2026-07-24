@@ -22,20 +22,12 @@ Ref<T> CreateRef(Args&&... args)
 	return std::make_shared<T>(std::forward<Args>(args)...);
 }
 
-#define RY_CORE_ERROR(...) ((void)0)
-
 using Size = std::size_t;
 
-#ifdef _MSC_VER
-#define RY_DEBUGBREAK() __debugbreak()
-#else
-#define RY_DEBUGBREAK() ((void)0)
-#endif
+#define FOUNDATIONAL_NAMESPACE_BEGIN namespace Foundational {
+#define FOUNDATIONAL_NAMESPACE_END }
 
-#define WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE namespace Winston { namespace Math { namespace Foundational {
-#define WNSTN_FOUNDATIONAL_END_NAMESPACE }}}
-
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 inline constexpr wchar_t TruthName[] = L"TRUE";
 inline constexpr wchar_t FalsityName[] = L"FALSE";
@@ -104,4 +96,4 @@ class NodeHashFn;
 
 typedef std::function<std::wstring(std::wstring, const std::vector<Node>&)> APFDToStringFn;
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

@@ -1,7 +1,7 @@
 #pragma once
 #include "Statements.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 enum class ReductionType
 {
@@ -209,4 +209,4 @@ struct ReductionInfo
 };
 
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

@@ -1,7 +1,7 @@
 #include "NodeData.h"
 #include "Statements.h"
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 std::wstring 
 ArbitraryPropositionalFunctionData::DefaultToString(std::wstring _name, const std::vector<Node>& subnodes)
@@ -37,5 +37,4 @@ InlineRelationToString(std::wstring name, const std::vector<Node>& subnodes)
 	return str;
 }
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
-
+FOUNDATIONAL_NAMESPACE_END

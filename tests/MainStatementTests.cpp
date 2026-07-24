@@ -2,7 +2,7 @@
 #include "Foundational/SetTheory.h"
 #include <iostream>
 
-using namespace Winston::Math::Foundational;
+using namespace Foundational;
 
 namespace
 {

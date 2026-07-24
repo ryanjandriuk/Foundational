@@ -9,7 +9,7 @@
 //	ALL STRINGS SHOULD BE WSTRINGS
 //
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 enum class NodeType
 {
@@ -454,12 +454,8 @@ public:
 class NodeHashFn
 {
 public:
-	std::size_t operator()(const Node& n) const
-	{
-		return n.subnodes.size();
-	}
+	std::size_t operator()(const Node& node) const;
 };
-
 typedef Node Expression;
 class Proposition : public Node
 {
@@ -784,4 +780,4 @@ inline Node IS_EQUIVALENCE_RELATION(PropositionalFunction R)
 
 
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END

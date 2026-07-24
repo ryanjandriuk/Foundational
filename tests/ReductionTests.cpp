@@ -1,7 +1,7 @@
 #include "Foundational/Foundational.h"
 #include <iostream>
 
-using namespace Winston::Math::Foundational;
+using namespace Foundational;
 
 namespace
 {

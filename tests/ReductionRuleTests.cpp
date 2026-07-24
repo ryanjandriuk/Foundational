@@ -2,7 +2,7 @@
 #include <iostream>
 #include <sstream>
 
-using namespace Winston::Math::Foundational;
+using namespace Foundational;
 
 namespace
 {

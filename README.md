@@ -46,7 +46,7 @@ Example:
 ```cpp
 #include <Foundational/Foundational.h>
 
-using namespace Winston::Math::Foundational;
+using namespace Foundational;
 
 int main()
 {

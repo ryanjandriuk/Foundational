@@ -2,7 +2,7 @@
 #include "Reductions.h"
 #include <optional>
 
-WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+FOUNDATIONAL_NAMESPACE_BEGIN
 
 namespace
 {
@@ -192,6 +192,125 @@ namespace
 	}
 }
 
+namespace
+{
+	void HashCombine(std::size_t& seed, std::size_t value)
+	{
+		constexpr std::size_t golden_ratio =
+			static_cast<std::size_t>(0x9e3779b97f4a7c15ULL);
+		seed ^= value + golden_ratio + (seed << 6) + (seed >> 2);
+	}
+
+	std::optional<std::size_t> BoundObjectIndex(
+		const std::vector<std::wstring>& bindings,
+		const std::wstring& object_name)
+	{
+		for (std::size_t i = bindings.size(); i > 0; --i)
+		{
+			if (bindings[i - 1] == object_name)
+			{
+				return bindings.size() - i;
+			}
+		}
+		return std::nullopt;
+	}
+
+	std::size_t StructuralHash(
+		const Node& node,
+		std::vector<std::wstring>& bindings)
+	{
+		std::size_t seed = std::hash<int>{}(static_cast<int>(node.type));
+		HashCombine(seed, node.subnodes.size());
+
+		switch (node.type)
+		{
+			case NodeType::None:
+				return seed;
+
+			case NodeType::ArbitraryProposition:
+				HashCombine(seed, std::hash<std::wstring>{}(node.PropName()));
+				return seed;
+
+			case NodeType::Object:
+			{
+				const auto binding = BoundObjectIndex(
+					bindings,
+					node.GetObjectName());
+				if (binding)
+				{
+					HashCombine(seed, 0xB01D);
+					HashCombine(seed, *binding);
+				}
+				else
+				{
+					HashCombine(seed, 0xF4EE);
+					HashCombine(
+						seed,
+						std::hash<std::wstring>{}(node.GetObjectName()));
+				}
+				return seed;
+			}
+
+			case NodeType::UniversalQuantifier:
+			case NodeType::ExistentialQuantifier:
+				if (node.subnodes.size() == 2
+					&& node.subnodes[0].IsObject())
+				{
+					bindings.push_back(node.subnodes[0].GetObjectName());
+					HashCombine(
+						seed,
+						StructuralHash(node.subnodes[1], bindings));
+					bindings.pop_back();
+					return seed;
+				}
+				break;
+
+			case NodeType::ArbitraryPropositionalFunction:
+				HashCombine(
+					seed,
+					std::hash<std::wstring>{}(node.GetPropFuncName()));
+				for (const Node& child : node.subnodes)
+				{
+					HashCombine(seed, StructuralHash(child, bindings));
+				}
+				return seed;
+
+			case NodeType::BooleanAnd:
+			case NodeType::BooleanOr:
+			case NodeType::BooleanEquivalent:
+			{
+				std::vector<std::size_t> child_hashes;
+				child_hashes.reserve(node.subnodes.size());
+				for (const Node& child : node.subnodes)
+				{
+					child_hashes.push_back(StructuralHash(child, bindings));
+				}
+				std::sort(child_hashes.begin(), child_hashes.end());
+				for (std::size_t child_hash : child_hashes)
+				{
+					HashCombine(seed, child_hash);
+				}
+				return seed;
+			}
+
+			case NodeType::BooleanNot:
+			case NodeType::BooleanImplies:
+				break;
+		}
+
+		for (const Node& child : node.subnodes)
+		{
+			HashCombine(seed, StructuralHash(child, bindings));
+		}
+		return seed;
+	}
+}
+
+std::size_t NodeHashFn::operator()(const Node& node) const
+{
+	std::vector<std::wstring> bindings;
+	return StructuralHash(node, bindings);
+}
 bool operator==(const Node& lhs, const Node& rhs)
 {
 	BoundObjectPairs bindings;
@@ -673,8 +792,7 @@ void Node::SetQuantifiedObject(Node x)
 {
 	if (!IsQuantifier() || !x.IsObject())
 	{
-		RY_CORE_ERROR("Node is either not a quantifier, or you have not given an object.");
-		return;
+		throw std::invalid_argument("SetQuantifiedObject requires a quantifier and an object.");
 	}
 
 	GetQuantifiedStatement().SetQuantifiedObject(x, Object(GetQuantObject()));
@@ -750,4 +868,4 @@ QuantifierStatementInfo Node::GetQuantifierStatementInfo()
 	return info;
 }
 
-WNSTN_FOUNDATIONAL_END_NAMESPACE
+FOUNDATIONAL_NAMESPACE_END
