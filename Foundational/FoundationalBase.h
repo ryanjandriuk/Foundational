@@ -1,11 +1,11 @@
 #pragma once
 #include <memory>
+#include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <string>
 #include <iostream>
 #include <vector>
-#include <io.h>
-#include <fcntl.h>
 #include <clocale>
 #include <locale>
 #include <set>
@@ -24,7 +24,7 @@ Ref<T> CreateRef(Args&&... args)
 
 #define RY_CORE_ERROR(...) ((void)0)
 
-using Size = size_t;
+using Size = std::size_t;
 
 #ifdef _MSC_VER
 #define RY_DEBUGBREAK() __debugbreak()
@@ -35,10 +35,10 @@ using Size = size_t;
 #define WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE namespace Winston { namespace Math { namespace Foundational {
 #define WNSTN_FOUNDATIONAL_END_NAMESPACE }}}
 
-#define TRUE_NAME L"TRUE"
-#define FALSE_NAME L"FALSE"
-
 WNSTN_FOUNDATIONAL_BEGIN_NAMESPACE
+
+inline constexpr wchar_t TruthName[] = L"TRUE";
+inline constexpr wchar_t FalsityName[] = L"FALSE";
 
 namespace util {
 
@@ -71,7 +71,7 @@ namespace util {
 
 
 	inline std::wstring ReplaceAll(std::wstring str, const std::wstring& from, const std::wstring& to) {
-		size_t start_pos = 0;
+		std::size_t start_pos = 0;
 		while ((start_pos = str.find(from, start_pos)) != std::wstring::npos) {
 			str.replace(start_pos, from.length(), to);
 			start_pos += to.length(); // Handles case where 'to' is a substring of 'from'

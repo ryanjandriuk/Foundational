@@ -62,6 +62,8 @@ install(
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/Logic
 )
 
+install(FILES README.md LICENSE DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/Logic)
+
 include(CMakePackageConfigHelpers)
 write_basic_package_version_file(
     "${CMAKE_CURRENT_BINARY_DIR}/LogicConfigVersion.cmake"
@@ -75,5 +77,6 @@ install(
 
 set(CPACK_PACKAGE_NAME Logic)
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 set(CPACK_GENERATOR ZIP)
 include(CPack)

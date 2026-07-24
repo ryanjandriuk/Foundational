@@ -308,10 +308,8 @@ ReductionInfo QUANT_REDUCTION_Annulment(Node& node)
 				continue;
 
 			Node reduction = node.GetQuantifiedStatement().GenerateQuantifiedStatement(Object(obj), Object(quanted_obj));
-			std::wcout << "Checking Annulment with " << obj.ToString() << " in place of " << quanted_obj.ToString() << '\n';
-			std::wcout << "On " << reduction.ToString() << '\n';
 			Node reduc_copy = reduction;
-			ReductionInfo rred = ReductionInfo{}; reduction.LogReduce();
+			ReductionInfo rred = reduction.Reduce();
 			if ((NodeIsTrue(reduction) && node.IsExistentialQuant())
 				|| (NodeIsFalse(reduction) && node.IsUniversalQuant()))
 			{

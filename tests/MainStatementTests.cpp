@@ -111,8 +111,8 @@ void TestCases0()
 	TEST(OR(a * b, c, a), a + c);
 	TEST(OR(AND(a, b, c, d), !a * e, !b * e, !d * e, !c * e), OR(AND(a, b, c, d), e));
 	TEST(OR(a * b, !(a * b) * c), OR(a * b, c));
-	TEST(OR(a * b, c * d, !c * !a, !d * !a, !c * !b, !d * !b), TRUE);
-	TEST(AND(a + b, c + d, !c + !a, !d + !a, !c + !b, !d + !b), FALSE);
+	TEST(OR(a * b, c * d, !c * !a, !d * !a, !c * !b, !d * !b), Truth);
+	TEST(AND(a + b, c + d, !c + !a, !d + !a, !c + !b, !d + !b), Falsity);
 
 }
 
@@ -203,8 +203,8 @@ int main()
 		FOR_ALL(x, FOR_SOME(y, AND(P(x, y), P(o, y), Q(x, y))))
 	);
 
-	TEST(FOR_ALL(x, IMPLIES(P(x), FOR_SOME(y, P(y)))), TRUE);
-	TEST(FOR_SOME(x, IMPLIES(P(x), FOR_SOME(y, P(y)))), TRUE);
+	TEST(FOR_ALL(x, IMPLIES(P(x), FOR_SOME(y, P(y)))), Truth);
+	TEST(FOR_SOME(x, IMPLIES(P(x), FOR_SOME(y, P(y)))), Truth);
 
 	TEST(
 		IMPLIES(IS_REFLEXIVE(P), P(y, y)),
@@ -253,7 +253,7 @@ int main()
 
 	TEST(
 		IMPLIES(AND(FOR_ALL(x, IMPLIES(P(x), Q(x))), P(y)), Q(y)),
-		TRUE
+		Truth
 	);
 
 	TEST(

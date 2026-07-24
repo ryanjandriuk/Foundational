@@ -53,6 +53,8 @@ int main()
 	CHECK(WffN(a) == 1);
 	CHECK(WffN(AND(a, b)) == 2);
 	CHECK(WffN(Node()) == 0);
+	CHECK(Truth == Proposition(true));
+	CHECK(Falsity == Proposition(false));
 
 	return failures == 0 ? 0 : 1;
 }

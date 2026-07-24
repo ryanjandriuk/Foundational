@@ -12,11 +12,11 @@ bool NodeIsFalse(Node node)
 	}
 	if (node.type == NodeType::ArbitraryProposition)
 	{
-		if (node.PropName() == TRUE_NAME)
+		if (node.PropName() == TruthName)
 		{
 			return (not_count % 2) == 1;
 		}
-		else if (node.PropName() == FALSE_NAME)
+		else if (node.PropName() == FalsityName)
 		{
 			return (not_count % 2) == 0;
 		}
@@ -34,11 +34,11 @@ bool NodeIsTrue(Node node)
 	}
 	if (node.type == NodeType::ArbitraryProposition)
 	{
-		if (node.PropName() == TRUE_NAME)
+		if (node.PropName() == TruthName)
 		{
 			return (not_count % 2) == 0;
 		}
-		else if (node.PropName() == FALSE_NAME)
+		else if (node.PropName() == FalsityName)
 		{
 			return (not_count % 2) == 1;
 		}

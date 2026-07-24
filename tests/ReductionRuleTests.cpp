@@ -1,5 +1,6 @@
 #include "Foundational/Foundational.h"
 #include <iostream>
+#include <sstream>
 
 using namespace Winston::Math::Foundational;
 
@@ -152,6 +153,22 @@ int main()
 	ExpectRule(L"quantified absorption no-op", QUANT_REDUCTION_Absorption, ReductionType::QUANT_ABSORPTION, FOR_ALL(x, AND(p(x), p(y))), FOR_ALL(x, AND(p(x), p(y))), false);
 	ExpectRule(L"universal quantified annulment", QUANT_REDUCTION_Annulment, ReductionType::QUANT_ANNULMENT, FOR_ALL(x, AND(p(x), NOT(p(y)))), FOR_ALL(x, falsity));
 	ExpectRule(L"existential quantified annulment", QUANT_REDUCTION_Annulment, ReductionType::QUANT_ANNULMENT, FOR_SOME(x, OR(p(x), NOT(p(y)))), FOR_SOME(x, truth));
+	{
+		Node quantified = FOR_ALL(x, AND(p(x), NOT(p(y))));
+		std::wostringstream output;
+		std::wstreambuf* previous_output = std::wcout.rdbuf(output.rdbuf());
+		const ReductionInfo info = QUANT_REDUCTION_Annulment(quantified);
+		std::wcout.rdbuf(previous_output);
+
+		if (!output.str().empty())
+		{
+			Fail(L"quantified annulment output", L"wrote to stdout during a normal reduction");
+		}
+		if (info.substeps.empty())
+		{
+			Fail(L"quantified annulment trace", L"discarded the substituted expression's reduction steps");
+		}
+	}
 
 	// Logical definitions.
 	ExpectRule(L"implication definition", DEF_LogicalImplication, ReductionType::DEF_LOGICAL_IMPLICATION, IMPLIES(a, b), OR(NOT(a), b));

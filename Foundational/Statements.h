@@ -43,11 +43,11 @@ struct ExpressionSize
 		return false;
 	}
 
-	size_t Depth() const { return m_size.size(); }
-	size_t Width() const 
+	std::size_t Depth() const { return m_size.size(); }
+	std::size_t Width() const
 	{ 
-		size_t width = 0;
-		for (uint32_t i : m_size)
+		std::size_t width = 0;
+		for (std::uint32_t i : m_size)
 		{
 			width += i;
 		}
@@ -66,7 +66,7 @@ struct ExpressionSize
 		return str;
 	}
 
-	uint32_t& operator[](size_t ix)
+	std::uint32_t& operator[](std::size_t ix)
 	{
 		while (ix >= m_size.size())
 		{
@@ -76,7 +76,7 @@ struct ExpressionSize
 		return m_size.at(ix);
 	}
 
-	std::vector<uint32_t> m_size;
+	std::vector<std::uint32_t> m_size;
 };
 
 
@@ -358,7 +358,7 @@ public:
 		return size;
 	}
 
-	void RemoveSubnode(size_t ix)
+	void RemoveSubnode(std::size_t ix)
 	{
 		subnodes.erase(
 			std::remove(
@@ -368,7 +368,7 @@ public:
 			subnodes.end());
 	}
 
-	void InsertSubnode(size_t ix, const Node& node)
+	void InsertSubnode(std::size_t ix, const Node& node)
 	{
 		subnodes.insert(subnodes.begin() + ix, node);
 	}
@@ -415,7 +415,7 @@ public:
 class NodeHashFn
 {
 public:
-	size_t operator()(const Node& n) const
+	std::size_t operator()(const Node& n) const
 	{
 		return n.subnodes.size();
 	}
@@ -443,8 +443,8 @@ public:
 		data = CreateRef<ArbitraryPropositionData>(truth_value);
 	}
 };
-static Proposition TRUE(true);
-static Proposition FALSE(false);
+inline const Proposition Truth(true);
+inline const Proposition Falsity(false);
 
 class Object : public Node
 {

@@ -11,11 +11,11 @@ struct ArbitraryPropositionData : public NodeData
 	{
 		if (truth_val)
 		{
-			name = TRUE_NAME;
+			name = TruthName;
 		}
 		else
 		{
-			name = FALSE_NAME;
+			name = FalsityName;
 		}
 	}
 	ArbitraryPropositionData(char _name) : name(std::wstring(1, _name)) {}
