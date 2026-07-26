@@ -2,21 +2,22 @@
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
-bool NodeIsFalse(Node node)
+bool NodeIsFalse(const Node& input)
 {
+    const Node* node = &input;
 	int not_count = 0;
-	while (node.type == NodeType::BooleanNot)
+	while (node->type == NodeType::BooleanNot)
 	{
-		node = node.subnodes[0];
+		node = &node->subnodes[0];
 		not_count++;
 	}
-	if (node.type == NodeType::ArbitraryProposition)
+	if (node->type == NodeType::ArbitraryProposition)
 	{
-		if (node.PropName() == TruthName)
+		if (node->PropName() == TruthName)
 		{
 			return (not_count % 2) == 1;
 		}
-		else if (node.PropName() == FalsityName)
+		else if (node->PropName() == FalsityName)
 		{
 			return (not_count % 2) == 0;
 		}
@@ -24,21 +25,22 @@ bool NodeIsFalse(Node node)
 
 	return false; // can't be sure
 }
-bool NodeIsTrue(Node node)
+bool NodeIsTrue(const Node& input)
 {
+    const Node* node = &input;
 	int not_count = 0;
-	while (node.type == NodeType::BooleanNot)
+	while (node->type == NodeType::BooleanNot)
 	{
-		node = node.subnodes[0];
+		node = &node->subnodes[0];
 		not_count++;
 	}
-	if (node.type == NodeType::ArbitraryProposition)
+	if (node->type == NodeType::ArbitraryProposition)
 	{
-		if (node.PropName() == TruthName)
+		if (node->PropName() == TruthName)
 		{
 			return (not_count % 2) == 0;
 		}
-		else if (node.PropName() == FalsityName)
+		else if (node->PropName() == FalsityName)
 		{
 			return (not_count % 2) == 1;
 		}
@@ -46,48 +48,52 @@ bool NodeIsTrue(Node node)
 
 	return false; // can't be sure
 }
-bool IsOppositeOf(Node lhs, Node rhs)
+bool IsOppositeOf(const Node& lhs_input, const Node& rhs_input)
 {
+    const Node* lhs = &lhs_input;
+    const Node* rhs = &rhs_input;
 	int lhs_nots = 0, rhs_nots = 0;
 	
-	while (lhs.type == NodeType::BooleanNot)
+	while (lhs->type == NodeType::BooleanNot)
 	{
-		lhs = lhs.subnodes[0];
+		lhs = &lhs->subnodes[0];
 		lhs_nots++;
 	}
 
-	while (rhs.type == NodeType::BooleanNot)
+	while (rhs->type == NodeType::BooleanNot)
 	{
-		rhs = rhs.subnodes[0];
+		rhs = &rhs->subnodes[0];
 		rhs_nots++;
 	}
 
-	return (lhs == rhs) && ((lhs_nots % 2) != (rhs_nots % 2));
+	return (*lhs == *rhs) && ((lhs_nots % 2) != (rhs_nots % 2));
 }
-bool IsSameAs(Node lhs, Node rhs)
+bool IsSameAs(const Node& lhs_input, const Node& rhs_input)
 {
+    const Node* lhs = &lhs_input;
+    const Node* rhs = &rhs_input;
 	int lhs_nots = 0, rhs_nots = 0;
 
-	while (lhs.type == NodeType::BooleanNot)
+	while (lhs->type == NodeType::BooleanNot)
 	{
-		lhs = lhs.subnodes[0];
+		lhs = &lhs->subnodes[0];
 		lhs_nots++;
 	}
 
-	while (rhs.type == NodeType::BooleanNot)
+	while (rhs->type == NodeType::BooleanNot)
 	{
-		rhs = rhs.subnodes[0];
+		rhs = &rhs->subnodes[0];
 		rhs_nots++;
 	}
 
-	return (lhs == rhs) && ((lhs_nots % 2) == (rhs_nots % 2));
+	return (*lhs == *rhs) && ((lhs_nots % 2) == (rhs_nots % 2));
 }
-bool IsSameBoolean(Node lhs, Node rhs)
+bool IsSameBoolean(const Node& lhs, const Node& rhs)
 {
 	return (NodeIsFalse(lhs) && NodeIsFalse(rhs)) || (NodeIsTrue(lhs) && NodeIsTrue(rhs));
 }
 
-bool CheckForObj(Node& node, Object obj)
+bool CheckForObj(const Node& node, const Object& obj)
 {
 	if (node.IsQuantifier() && node.GetQuantObject() == obj)
 	{
@@ -102,7 +108,7 @@ bool CheckForObj(Node& node, Object obj)
 		}
 	}
 
-	for (Node& subnode : node.subnodes)
+	for (const Node& subnode : node.subnodes)
 	{
 		if (CheckForObj(subnode, obj))
 		{
@@ -113,7 +119,7 @@ bool CheckForObj(Node& node, Object obj)
 	return false;
 }
 
-bool AllOfQuantType(Context objects, QuantifierStatementInfo info, NodeType quant_type)
+bool AllOfQuantType(const Context& objects, const QuantifierStatementInfo& info, NodeType quant_type)
 {
 	if ((quant_type != NodeType::ExistentialQuantifier) && (quant_type != NodeType::UniversalQuantifier))
 	{
@@ -122,7 +128,7 @@ bool AllOfQuantType(Context objects, QuantifierStatementInfo info, NodeType quan
 	for (const Object& n : objects)
 	{
 		if (!info.quant_types.contains(n)) continue;
-		if (info.quant_types[n] != quant_type)
+		if (info.quant_types.at(n) != quant_type)
 		{
 			return false;
 		}

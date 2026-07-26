@@ -3,13 +3,13 @@
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
-	bool NodeIsFalse(Node);
-	bool NodeIsTrue(Node);
-	bool IsSameBoolean(Node, Node);
-	bool IsOppositeOf(Node, Node);
-	bool IsSameAs(Node, Node);
-	bool CheckForObj(Node&, Object); // check a node + subnodes for the given quantifiable object and return true if it contains it
-	bool AllOfQuantType(Context, QuantifierStatementInfo, NodeType); // makes sure that all objects in Context are quantified by NodeType via the quaant info
+	bool NodeIsFalse(const Node&);
+	bool NodeIsTrue(const Node&);
+	bool IsSameBoolean(const Node&, const Node&);
+	bool IsOppositeOf(const Node&, const Node&);
+	bool IsSameAs(const Node&, const Node&);
+	bool CheckForObj(const Node&, const Object&); // check a node + subnodes for the given quantifiable object and return true if it contains it
+	bool AllOfQuantType(const Context&, const QuantifierStatementInfo&, NodeType); // makes sure that all objects in Context are quantified by NodeType via the quaant info
 
 	// checks that a quantifier x and its quantified 
 	// statement (which should also be a quantifier) commute

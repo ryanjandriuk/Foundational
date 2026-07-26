@@ -121,7 +121,7 @@ public:
 	void LogReduce(Node& original);
 	void LogReduce() { LogReduce(*this); }
 
-	bool ExistsWithin(std::vector<Node> nodes)
+	bool ExistsWithin(const std::vector<Node>& nodes) const
 	{
 		for (int i = 0; i < nodes.size(); i++)
 		{
@@ -157,7 +157,7 @@ public:
 	{
 		return GetPropFuncData().name;
 	}
-	std::vector<Node> GetPropFuncParameters() const
+	const std::vector<Node>& GetPropFuncParameters() const
 	{
 		GetPropFuncData();
 		return subnodes;

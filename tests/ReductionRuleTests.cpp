@@ -111,6 +111,27 @@ int main()
 		AND(OR(a, b, c, d), OR(NOT(a), e), OR(NOT(b), e), OR(NOT(c), e), OR(NOT(d), e)),
 		AND(OR(a, b, c, d), e));
 	ExpectRule(L"predistributive absorption no-op", BA_REDUCTION_PredistributiveAbsorption, ReductionType::PREDISTRIBUTIVE_ABSORPTION, OR(AND(a, b), AND(NOT(a), c)), OR(AND(a, b), AND(NOT(a), c)), false);
+	ExpectRule(L"predistributive common residual no-op", BA_REDUCTION_PredistributiveAbsorption, ReductionType::PREDISTRIBUTIVE_ABSORPTION, OR(AND(a, b, c), AND(NOT(a), NOT(b), d), AND(NOT(a), NOT(c), d)), OR(AND(a, b, c), AND(NOT(a), NOT(b), d), AND(NOT(a), NOT(c), d)), false);
+	{
+		std::vector<Node> absorberTerms;
+		std::vector<Node> inputTerms;
+		for (int i = 0; i < 40; ++i)
+		{
+			const std::wstring name = L"x" + std::to_wstring(i);
+			Proposition term(name.c_str());
+			absorberTerms.push_back(term);
+			inputTerms.push_back(AND(NOT(term), e));
+		}
+
+		const Node absorber = AND(absorberTerms);
+		inputTerms.insert(inputTerms.begin(), absorber);
+		ExpectRule(
+			L"predistributive absorption scales beyond bitmask width",
+			BA_REDUCTION_PredistributiveAbsorption,
+			ReductionType::PREDISTRIBUTIVE_ABSORPTION,
+			OR(inputTerms),
+			OR(absorber, e));
+	}
 	ExpectRule(L"distribution", BA_REDUCTION_DistributeAnds, ReductionType::DISTRIBUTE_ANDS, AND(a, OR(b, c)), OR(AND(b, a), AND(c, a)));
 	ExpectRule(L"distribution no-op", BA_REDUCTION_DistributeAnds, ReductionType::DISTRIBUTE_ANDS, OR(a, AND(b, c)), OR(a, AND(b, c)), false);
 	ExpectRule(L"two-term OR redundancy", BA_REDUCTION_Redundancy, ReductionType::REDUNDANCY, OR(AND(a, b), AND(a, NOT(b))), a);

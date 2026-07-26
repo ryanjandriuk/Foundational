@@ -1,4 +1,6 @@
 #include "BAReductions.h"
+#include <unordered_map>
+#include <unordered_set>
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
@@ -380,103 +382,120 @@ ReductionInfo BA_REDUCTION_PredistributiveAbsorption(Node& node)
 	info.info.push_back(node);
 	if (node.IsOR() || node.IsAND())
 	{
-		NodeType nodeType = node.type;
-		NodeType oppositeType = OppositeType(nodeType);
+		const NodeType oppositeType = OppositeType(node.type);
 
-		// iterate over all subsets using a bitmask
-		int totalSubsets = 1 << node.subnodes.size();
-		for (int mask = 1; mask < totalSubsets - 1; ++mask) 
+		struct CandidateGroup
 		{
-			// check which bits are set in the mask
-			// and add those nodes to reducedTerms
-			std::vector<Node> reducedTerms;
-			for (int i = 0; i < node.subnodes.size(); ++i) 
+			Node commonTerm;
+			std::vector<std::size_t> termIndices;
+			std::unordered_set<Node, NodeHashFn> coveredResiduals;
+			std::unordered_map<Node, std::size_t, NodeHashFn> residualOccurrences;
+		};
+
+		// Drive the search from an absorber already present in the expression.
+		// For an absorber AB... and reduced terms ~AC, ~BC, ..., negating
+		// the absorber's children gives the complete set of residuals that the
+		// reduced terms must cover. Terms with the same non-residual children
+		// share the common factor C and can be grouped without enumerating 2^n
+		// subsets.
+		for (std::size_t absorberIndex = 0; absorberIndex < node.subnodes.size(); ++absorberIndex)
+		{
+			const Node& absorber = node.subnodes[absorberIndex];
+			if (absorber.type != oppositeType || absorber.subnodes.empty())
 			{
-				if (mask & (1 << i)) 
+				continue;
+			}
+
+			std::unordered_set<Node, NodeHashFn> targetResiduals;
+			for (const Node& absorberSubnode : absorber.subnodes)
+			{
+				targetResiduals.insert(LiteralNegationOf(absorberSubnode));
+			}
+
+			std::vector<CandidateGroup> groups;
+			std::unordered_map<Node, std::size_t, NodeHashFn> groupByCommonTerm;
+
+			for (std::size_t termIndex = 0; termIndex < node.subnodes.size(); ++termIndex)
+			{
+				if (termIndex == absorberIndex || node.subnodes[termIndex].type != oppositeType)
 				{
-					reducedTerms.push_back(node.subnodes[i]);
+					continue;
 				}
-			}
 
-			// all subsets with more than 1 element
-			if (reducedTerms.size() < 2) continue;
+				const Node& term = node.subnodes[termIndex];
+				std::vector<Node> commonTerms;
+				std::unordered_set<Node, NodeHashFn> commonTermsSeen;
+				std::unordered_set<Node, NodeHashFn> termResiduals;
 
-			// all terms should be ANDS, otherwise continue
-			bool allAnds = true;
-			for (const Node& reducedTerm : reducedTerms)
-			{
-				allAnds = allAnds && (reducedTerm.type == oppositeType);
-			}
-			if (!allAnds) continue;
-
-			// common terms
-			std::set<Node> commonTerms(reducedTerms[0].subnodes.begin(), reducedTerms[0].subnodes.end());
-			for (const Node& reducedTerm : reducedTerms)
-			{
-				std::set<Node> ctcpy = commonTerms;
-				for (const Node& cterm : ctcpy)
+				for (const Node& termSubnode : term.subnodes)
 				{
-					if (std::find(reducedTerm.subnodes.begin(), reducedTerm.subnodes.end(), cterm) == reducedTerm.subnodes.end())
+					if (targetResiduals.contains(termSubnode))
 					{
-						commonTerms.erase(cterm);
+						termResiduals.insert(termSubnode);
+					}
+					else if (commonTermsSeen.insert(termSubnode).second)
+					{
+						commonTerms.push_back(termSubnode);
 					}
 				}
 
-				
-				if (commonTerms.size() == 0) break;
-			}
-
-			// now that we know all the common terms,
-			// go through each reduced term to create 
-			// the expected absorbing term.
-			// If there are no common terms, 
-			// normal absorption will take care of this case
-			if (commonTerms.size() == 0) continue;
-			std::set<Node> absorberSubnodes; // use a set here to ensure uniqueness
-			for (const Node& reducedTerm : reducedTerms)
-			{
-				for (const Node& reducedTermSn : reducedTerm.subnodes)
+				// An empty common part is handled by the ordinary absorption
+				// rules and cannot produce the replacement term required here.
+				if (commonTerms.empty())
 				{
-					if (!commonTerms.contains(reducedTermSn))
-					{
-						absorberSubnodes.insert(LiteralNegationOf(reducedTermSn));
-					}
+					continue;
 				}
-			}
-			Node expectedAbsorber(
-				oppositeType,
-				std::vector<Node>(absorberSubnodes.begin(), absorberSubnodes.end())
-			);
 
-			// Now look through the nodes not in reducedTerms
-			// and check for the expected absorber
-			for (const Node& expectedCandidate : node.subnodes)
-			{
-				if (!(std::find(reducedTerms.begin(), reducedTerms.end(), expectedCandidate) != reducedTerms.end()))
+				Node commonTerm(oppositeType, commonTerms);
+				auto [groupIt, inserted] = groupByCommonTerm.emplace(commonTerm, groups.size());
+				if (inserted)
 				{
-					// if we find the expected absorber, 
-					if (expectedCandidate == expectedAbsorber)
-					{
-						// remove all the reducedTerms and replace them
-						for (int i = 0; i < node.subnodes.size(); i++)
-						{
-							if (std::find(reducedTerms.begin(), reducedTerms.end(), node.subnodes[i]) != reducedTerms.end())
-							{
-								node.RemoveSubnode(i);
-								i--;
-							}
-						}
+					groups.push_back(CandidateGroup{ commonTerm, {}, {}, {} });
+				}
 
-						// with a Node(oppositeType, commonTerms)
-						Node toAdd = Node(oppositeType, std::vector<Node>(commonTerms.begin(), commonTerms.end()));
-						BA_REDUCTION_Cleanup(toAdd); // in case common terms is a singleton
-						node.subnodes.push_back(toAdd);
-						info.acted = true; // we have done the reduction
-					}
+				CandidateGroup& group = groups[groupIt->second];
+				group.termIndices.push_back(termIndex);
+				group.coveredResiduals.insert(termResiduals.begin(), termResiduals.end());
+				for (const Node& residual : termResiduals)
+				{
+					++group.residualOccurrences[residual];
 				}
 			}
 
-			// one at a time!
+			for (CandidateGroup& group : groups)
+			{
+				bool residualIsCommon = false;
+				for (const auto& [residual, occurrences] : group.residualOccurrences)
+				{
+					if (occurrences == group.termIndices.size())
+					{
+						residualIsCommon = true;
+						break;
+					}
+				}
+
+				if (group.termIndices.size() < 2
+					|| group.coveredResiduals.size() != targetResiduals.size()
+					|| residualIsCommon)
+				{
+					continue;
+				}
+
+				// Erasing in descending index order preserves all remaining
+				// indices, including the absorber itself.
+				std::sort(group.termIndices.rbegin(), group.termIndices.rend());
+				for (std::size_t termIndex : group.termIndices)
+				{
+					node.subnodes.erase(node.subnodes.begin() + termIndex);
+				}
+
+				BA_REDUCTION_Cleanup(group.commonTerm);
+				node.subnodes.push_back(group.commonTerm);
+				info.acted = true;
+				break;
+			}
+
+			// Preserve the rule's one-reduction-per-invocation behavior.
 			if (info.acted)
 			{
 				break;

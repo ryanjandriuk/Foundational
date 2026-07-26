@@ -35,7 +35,7 @@ inline constexpr wchar_t FalsityName[] = L"FALSE";
 namespace util {
 
 	template <typename T>
-	inline bool IsSubsetOf(std::vector<T> set1, std::vector<T> set2)
+	inline bool IsSubsetOf(const std::vector<T>& set1, const std::vector<T>& set2)
 	{
 		for (int s1_ix = 0; s1_ix < set1.size(); s1_ix++)
 		{
@@ -55,7 +55,7 @@ namespace util {
 	}
 
 	template <typename T>
-	inline bool SetEquals(std::vector<T> set1, std::vector<T> set2)
+	inline bool SetEquals(const std::vector<T>& set1, const std::vector<T>& set2)
 	{
 		return IsSubsetOf(set1, set2) && IsSubsetOf(set2, set1);
 	}
@@ -72,7 +72,7 @@ namespace util {
 	}
 
 	template<typename T>
-	inline std::vector<T> Without(std::vector<T> A, const T& x)
+	inline std::vector<T> Without(const std::vector<T>& A, const T& x)
 	{
 		std::vector<T> r;
 		for (T t : A)
