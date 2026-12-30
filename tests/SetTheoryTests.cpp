@@ -28,6 +28,8 @@ int main()
 	CHECK(DefinitionOfSubset.type == NodeType::BooleanEquivalent);
 	CHECK(WffN(AxiomOfUnion) > 0);
 	CHECK(WffN(AxiomOfPowerset) > 0);
+	CHECK(AxiomOfPowerset == FOR_ALL(z, FOR_SOME(y, FOR_ALL(x,
+		DOUBLE_IMPLIES(In(x, y), Subset(x, z))))));
 
 	return failures == 0 ? 0 : 1;
 }

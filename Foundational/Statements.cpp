@@ -860,7 +860,8 @@ QuantifierStatementInfo Node::GetQuantifierStatementInfo()
 	{
 		info.num_existentials += info.quantified_statement->IsExistentialQuant();
 		info.num_universals += info.quantified_statement->IsUniversalQuant();
-		info.quant_types.insert({ info.quantified_statement->GetQuantObject(), info.quantified_statement->type });
+		// the innermost binding of an object is the one that applies to the statement
+		info.quant_types.insert_or_assign(info.quantified_statement->GetQuantObject(), info.quantified_statement->type);
 
 		info.quantified_statement = &info.quantified_statement->GetQuantifiedStatement();
 	}

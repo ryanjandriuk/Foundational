@@ -22,6 +22,11 @@ bool NodeIsFalse(const Node& input)
 			return (not_count % 2) == 0;
 		}
 	}
+	// an empty OR is false, an empty AND is true
+	if (node->subnodes.empty() && (node->IsOR() || node->IsAND()))
+	{
+		return node->IsOR() == ((not_count % 2) == 0);
+	}
 
 	return false; // can't be sure
 }
@@ -44,6 +49,11 @@ bool NodeIsTrue(const Node& input)
 		{
 			return (not_count % 2) == 1;
 		}
+	}
+	// an empty OR is false, an empty AND is true
+	if (node->subnodes.empty() && (node->IsOR() || node->IsAND()))
+	{
+		return node->IsAND() == ((not_count % 2) == 0);
 	}
 
 	return false; // can't be sure

@@ -25,7 +25,7 @@ int main()
 	Proposition a('a'), b('b'), c('c'), d('d'), e('e');
 	Proposition truth(true), falsity(false);
 	Object x('x'), y('y'), z('z'), o('o');
-	PropositionalFunction p('P'), q('Q');
+	PropositionalFunction p('P'), q('Q'), r('R'), s('S');
 
 	ExpectReduction(L"double negation", NOT(NOT(b)), b);
 	ExpectReduction(L"AND associativity", AND(AND(a, b, c), e, d), AND(a, b, c, d, e));
@@ -58,6 +58,18 @@ int main()
 	ExpectReduction(L"no quantified idempotence under disjunction", FOR_ALL(x, OR(AND(p(x), p(o)), q(x))), FOR_ALL(x, OR(AND(p(x), p(o)), q(x))));
 	ExpectReduction(L"quantified idempotence through existential", FOR_ALL(x, FOR_SOME(y, AND(p(x), p(o), q(y)))), FOR_ALL(x, FOR_SOME(y, AND(p(x), q(y)))));
 	ExpectReduction(L"mixed quantifiers block quantified idempotence", FOR_ALL(x, FOR_SOME(y, AND(p(x, y), p(o, y), q(x, y)))), FOR_ALL(x, FOR_SOME(y, AND(p(x, y), p(o, y), q(x, y)))));
+	ExpectReduction(L"quantified absorption keeps independent terms", FOR_ALL(x, FOR_ALL(z, OR(p(x), p(y), q(z)))), FOR_ALL(z, OR(p(y), q(z))));
+	ExpectReduction(L"no universal quantified absorption beside dependent terms", FOR_ALL(x, OR(p(x), p(y), q(x))), FOR_ALL(x, OR(p(x), p(y), q(x))));
+	ExpectReduction(L"no existential quantified absorption beside dependent terms", FOR_SOME(x, AND(p(x), p(y), q(x))), FOR_SOME(x, AND(p(x), p(y), q(x))));
+	ExpectReduction(L"no quantified absorption across an existential", FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), r(x, z), r(z, z))))), FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), r(x, z), r(z, z))))));
+	ExpectReduction(L"no nested quantified idempotence across an existential", FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), AND(r(x, z), r(z, z)))))), FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), AND(r(x, z), r(z, z)))))));
+	ExpectReduction(L"no quantified idempotence through a shadowed object", FOR_SOME(x, FOR_ALL(x, OR(p(x), p(y), q(x)))), FOR_SOME(x, FOR_ALL(x, OR(p(x), p(y), q(x)))));
+	ExpectReduction(L"innermost binding decides an object's quantifier type", FOR_SOME(z, FOR_SOME(y, FOR_ALL(y, OR(r(y, y), r(y, z))))), FOR_SOME(z, FOR_SOME(y, FOR_ALL(y, OR(r(y, y), r(y, z))))));
+	ExpectReduction(L"group absorption after complement removal", NOT(OR(AND(a, b, c), AND(a, b), NOT(c))), OR(AND(NOT(a), c), AND(NOT(b), c)));
+	ExpectReduction(L"empty OR", Node(NodeType::BooleanOr, {}), falsity);
+	ExpectReduction(L"empty AND", Node(NodeType::BooleanAnd, {}), truth);
+	ExpectReduction(L"negated empty OR", NOT(Node(NodeType::BooleanOr, {})), truth);
+	ExpectReduction(L"empty OR as an operand", OR(a, Node(NodeType::BooleanOr, {})), a);
 
 	return failures == 0 ? 0 : 1;
 }

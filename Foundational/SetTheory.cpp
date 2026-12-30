@@ -22,7 +22,7 @@ const Node DefinitionOfSubset = DOUBLE_IMPLIES(
 	FOR_ALL(z, IMPLIES(In(z, x), In(z, y)))
 );
 
-const Node AxiomOfPowerset = FOR_ALL(z, FOR_SOME(y, FOR_SOME(x,
+const Node AxiomOfPowerset = FOR_ALL(z, FOR_SOME(y, FOR_ALL(x,
 	DOUBLE_IMPLIES(
 		In(x, y),
 		Subset(x, z)

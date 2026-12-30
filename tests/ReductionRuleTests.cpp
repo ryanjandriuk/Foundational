@@ -97,6 +97,8 @@ int main()
 	ExpectRule(L"singular absorption no-op", BA_REDUCTION_SingularAbsorption, ReductionType::SINGULAR_ABSORPTION, OR(a, AND(b, c)), OR(a, AND(b, c)), false);
 	ExpectRule(L"group OR absorption", BA_REDUCTION_GroupAbsorption, ReductionType::GROUP_ABSORPTION, OR(AND(a, b), AND(a, b, c), AND(a, b, d)), AND(a, b));
 	ExpectRule(L"group AND absorption", BA_REDUCTION_GroupAbsorption, ReductionType::GROUP_ABSORPTION, AND(OR(a, b), OR(a, b, c), OR(a, b, d)), OR(a, b));
+	ExpectRule(L"group OR absorption keeps one duplicate", BA_REDUCTION_GroupAbsorption, ReductionType::GROUP_ABSORPTION, OR(AND(a, b), AND(b, a), c), OR(AND(a, b), c));
+	ExpectRule(L"group AND absorption keeps one duplicate", BA_REDUCTION_GroupAbsorption, ReductionType::GROUP_ABSORPTION, AND(OR(a, b), OR(b, a), c), AND(OR(a, b), c));
 	ExpectRule(L"group absorption no-op", BA_REDUCTION_GroupAbsorption, ReductionType::GROUP_ABSORPTION, OR(AND(a, b), AND(a, c)), OR(AND(a, b), AND(a, c)), false);
 	ExpectRule(
 		L"predistributive OR absorption",
@@ -111,6 +113,7 @@ int main()
 		AND(OR(a, b, c, d), OR(NOT(a), e), OR(NOT(b), e), OR(NOT(c), e), OR(NOT(d), e)),
 		AND(OR(a, b, c, d), e));
 	ExpectRule(L"predistributive absorption no-op", BA_REDUCTION_PredistributiveAbsorption, ReductionType::PREDISTRIBUTIVE_ABSORPTION, OR(AND(a, b), AND(NOT(a), c)), OR(AND(a, b), AND(NOT(a), c)), false);
+	ExpectRule(L"predistributive joint residuals no-op", BA_REDUCTION_PredistributiveAbsorption, ReductionType::PREDISTRIBUTIVE_ABSORPTION, OR(AND(a, b, d), AND(NOT(a), NOT(b), c), AND(NOT(d), c)), OR(AND(a, b, d), AND(NOT(a), NOT(b), c), AND(NOT(d), c)), false);
 	ExpectRule(L"predistributive common residual no-op", BA_REDUCTION_PredistributiveAbsorption, ReductionType::PREDISTRIBUTIVE_ABSORPTION, OR(AND(a, b, c), AND(NOT(a), NOT(b), d), AND(NOT(a), NOT(c), d)), OR(AND(a, b, c), AND(NOT(a), NOT(b), d), AND(NOT(a), NOT(c), d)), false);
 	{
 		std::vector<Node> absorberTerms;

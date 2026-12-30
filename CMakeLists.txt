@@ -40,6 +40,8 @@ if (BUILD_TESTING)
     add_logic_test(LogicSetTheoryTests tests/SetTheoryTests.cpp SetTheoryDefinitions)
     add_logic_test(LogicMainStatementTests tests/MainStatementTests.cpp MainStatements)
     set_tests_properties(MainStatements PROPERTIES TIMEOUT 60)
+    add_logic_test(LogicSoundnessFuzzTests tests/SoundnessFuzzTests.cpp SoundnessFuzz)
+    set_tests_properties(SoundnessFuzz PROPERTIES TIMEOUT 300)
 endif()
 
 install(

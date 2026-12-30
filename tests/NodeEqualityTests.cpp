@@ -93,6 +93,7 @@ int main()
 	CHECK(WffN(Node()) == 0);
 	CHECK(Truth == Proposition(true));
 	CHECK(Falsity == Proposition(false));
+	static_assert(!std::is_constructible_v<Proposition, const char*>);
 
 	const Node const_proposition = a;
 	static_assert(std::is_same_v<

@@ -399,12 +399,7 @@ public:
 
 	void RemoveSubnode(std::size_t ix)
 	{
-		subnodes.erase(
-			std::remove(
-				subnodes.begin(),
-				subnodes.end(),
-				subnodes[ix]),
-			subnodes.end());
+		subnodes.erase(subnodes.begin() + ix);
 	}
 
 	void InsertSubnode(std::size_t ix, const Node& node)
@@ -471,6 +466,9 @@ public:
 		type = NodeType::ArbitraryProposition;
 		data = CreateRef<ArbitraryPropositionData>(repr);
 	}
+
+	// Narrow strings would otherwise convert to bool and become Truth.
+	Proposition(const char*) = delete;
 
 	Proposition(bool truth_value)
 	{

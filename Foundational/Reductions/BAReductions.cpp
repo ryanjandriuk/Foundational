@@ -208,8 +208,7 @@ ReductionInfo BA_REDUCTION_DeMorgans(Node& node)
 
 			info.acted = true;
 		}
-
-		if (node.subnodes[0].IsAND())
+		else if (node.subnodes[0].IsAND())
 		{
 			std::vector<Node> old_nodes = node.subnodes[0].subnodes;
 
@@ -245,7 +244,7 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 					{
 						if (node.subnodes[i] == node.subnodes[j].subnodes[j_sub_ix])
 						{
-							node.subnodes.erase(std::remove(node.subnodes.begin(), node.subnodes.end(), node.subnodes[j]), node.subnodes.end());
+							node.subnodes.erase(node.subnodes.begin() + j);
 							if (i > j)
 							{
 								i--;
@@ -282,7 +281,7 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 					{
 						if (node.subnodes[i] == node.subnodes[j].subnodes[j_sub_ix])
 						{
-							node.subnodes.erase(std::remove(node.subnodes.begin(), node.subnodes.end(), node.subnodes[j]), node.subnodes.end());
+							node.subnodes.erase(node.subnodes.begin() + j);
 							if (i > j)
 							{
 								i--;
@@ -330,7 +329,7 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 				// from here on, i !=j, i is AND, j is AND
 				if (util::IsSubsetOf(node.subnodes[i].subnodes, node.subnodes[j].subnodes))
 				{
-					node.subnodes.erase(std::remove(node.subnodes.begin(), node.subnodes.end(), node.subnodes[j]), node.subnodes.end());
+					node.subnodes.erase(node.subnodes.begin() + j);
 					BA_REDUCTION_Cleanup(node);
 
 					j--;
@@ -357,7 +356,7 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 				// from here on, i !=j, i is AND, j is AND
 				if (util::IsSubsetOf(node.subnodes[i].subnodes, node.subnodes[j].subnodes))
 				{
-					node.subnodes.erase(std::remove(node.subnodes.begin(), node.subnodes.end(), node.subnodes[j]), node.subnodes.end());
+					node.subnodes.erase(node.subnodes.begin() + j);
 					BA_REDUCTION_Cleanup(node);
 
 					j--;
@@ -441,7 +440,9 @@ ReductionInfo BA_REDUCTION_PredistributiveAbsorption(Node& node)
 
 				// An empty common part is handled by the ordinary absorption
 				// rules and cannot produce the replacement term required here.
-				if (commonTerms.empty())
+				// A term with several residuals (~A~BC) only covers the case
+				// where all of them hold, so it does not cover each one alone.
+				if (commonTerms.empty() || termResiduals.size() != 1)
 				{
 					continue;
 				}
@@ -548,7 +549,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 	info.info.push_back(node);
 	if (node.IsOR())
 	{
-		for (int p1 = 0; p1 < node.subnodes.size() - 1; p1++)
+		for (int p1 = 0; p1 + 1 < node.subnodes.size(); p1++)
 		{
 			if (!node.subnodes[p1].IsAND()) continue;
 
@@ -632,7 +633,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 	}
 	else if (node.IsAND())
 	{
-		for (int p1 = 0; p1 < node.subnodes.size() - 1; p1++)
+		for (int p1 = 0; p1 + 1 < node.subnodes.size(); p1++)
 		{
 			if (!node.subnodes[p1].IsOR()) continue;
 

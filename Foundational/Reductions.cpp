@@ -132,6 +132,26 @@ ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
 	return info;
 }
 
+namespace
+{
+	// true if obj may be substituted for the object bound by the quantifier.
+	// For AxEyAz(...), z may depend on y, which depends on x, so z is not a
+	// valid instance of x. Free objects and objects bound in the same block of
+	// like quantifiers are.
+	bool CanInstantiateWith(const Node& quantifier, const Object& obj)
+	{
+		bool same_block = true;
+		const Node* inner = &quantifier.GetQuantifiedStatement();
+		while (inner->IsQuantifier())
+		{
+			same_block &= inner->type == quantifier.type;
+			if (!same_block && inner->GetQuantObject() == obj) return false;
+			inner = &inner->GetQuantifiedStatement();
+		}
+		return true;
+	}
+}
+
 // PRETTY SURE THIS PATTERN OF RECURSIVELY CHECKING 
 // FOR CASES UNDER PRENEX LAW NEEDS TO BE IMPLEMENTED 
 // THROUGHOUT THE OTHER REDUCTIONS
@@ -142,6 +162,7 @@ bool r_QUANT_REDUCTION_Idempotent(
 	Node& part)
 {
 	bool acted = false;
+	const bool is_nested = &part != qs_info.quantified_statement;
 
 	// if the particle is of the given type, check for idempotence
 	if (original.QuantifierOperation() == part.type)
@@ -159,6 +180,10 @@ bool r_QUANT_REDUCTION_Idempotent(
 
 				for (Object obj : part.subnodes[j].GatherContext())
 				{
+					// a nested part holds only alongside its siblings, so obj
+					// has to be a valid instance for the whole statement
+					if (is_nested && !CanInstantiateWith(original, obj)) continue;
+
 					if (part.subnodes[i].GenerateQuantifiedStatement(obj, quanted_obj) == part.subnodes[j])
 					{
 						part.RemoveSubnode(j);
@@ -273,14 +298,29 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 						continue;
 					}
 
+					// Ax(P(x) + P(y) + Q) = P(y) + Q, but only if Q is independent of x
+					bool others_use_object = false;
+					for (int k = 0; k < quant_statement.subnodes.size(); k++)
+					{
+						if (k != i && k != j)
+						{
+							others_use_object |= CheckForObj(quant_statement.subnodes[k], quanted_obj);
+						}
+					}
+					if (others_use_object) continue;
+
 					for (Object obj : quant_statement.subnodes[i].GatherContext())
 					{
+						if (!CanInstantiateWith(node, obj)) continue;
+
 						if (quant_statement.subnodes[j].GenerateQuantifiedStatement(obj, quanted_obj) ==
 							quant_statement.subnodes[i])
 						{
-
-							quant_statement = quant_statement.subnodes[i];
+							quant_statement.subnodes.erase(quant_statement.subnodes.begin() + j);
+							BA_REDUCTION_Cleanup(quant_statement);
 							info.acted = true;
+							info.info.push_back(node);
+							return info;
 						}
 					}
 				}
