@@ -1,124 +1,97 @@
 # Foundational
 
-Foundational is a C++20 static library for constructing and reducing symbolic logic expressions. It includes Boolean algebra reductions, first-order quantifiers, expression comparison, and foundational set-theory definitions.
+A C++20 library for building, simplifying and proving symbolic logic expressions.
+
+## Features
+
+- Propositional logic: AND, OR, NOT, implication and equivalence
+- First-order logic: predicates with universal and existential quantifiers
+- Simplification of expressions, with an optional step-by-step trace
+- Comparison of expressions regardless of operand order or bound variable names
+- Basic set theory definitions
 
 ## Requirements
 
 - CMake 3.20 or newer
-- A C++20 compiler. Tested with:
-  - MSVC 19.38
-  - GCC 13.3
-  - Clang (Intel oneAPI 2025.0)
+- A C++20 compiler (MSVC, GCC or Clang)
 
-The project is continuously checked on Windows, Linux, and macOS.
-
-## Build and install
-
-Configure a release build without the tests or examples, then install Foundational
-to a prefix:
+## Installation
 
 ```sh
-cmake -S . -B build -DBUILD_TESTING=OFF -DFOUNDATIONAL_BUILD_EXAMPLES=OFF -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DFOUNDATIONAL_BUILD_EXAMPLES=OFF
 cmake --build build --config Release
 cmake --install build --config Release --prefix /path/to/foundational
 ```
 
-`--config Release` is required by multi-configuration generators such as Visual Studio and is harmless with single-configuration generators.
-
-## Use from a CMake project
-
-Consume the installed package with CMake:
+Then use it from your own CMake project:
 
 ```cmake
 find_package(Foundational 0.1 CONFIG REQUIRED)
-
-add_executable(example main.cpp)
-target_link_libraries(example PRIVATE Foundational::Foundational)
+target_link_libraries(your_target PRIVATE Foundational::Foundational)
 ```
 
-Point CMake at a non-system installation with `-DCMAKE_PREFIX_PATH=/path/to/foundational`.
+If you installed to a custom location, configure your project with
+`-DCMAKE_PREFIX_PATH=/path/to/foundational`.
 
-Example:
+## Usage
 
 ```cpp
 #include <Foundational/Foundational.h>
+#include <iostream>
 
 using namespace Foundational;
 
 int main()
 {
-    Proposition a('a');
-    Node expression = AND(a, NOT(a));
+    Object x('x'), socrates(L"Socrates");
+    Predicate man(L"Man"), mortal(L"Mortal");
 
-    expression.Reduce();
+    // If every man is mortal and Socrates is a man, then Socrates is mortal.
+    Node argument = IMPLIES(
+        AND(FOR_ALL(x, IMPLIES(man(x), mortal(x))), man(socrates)),
+        mortal(socrates));
 
-    return expression == Proposition(false) ? 0 : 1;
+    argument.Reduce();
+
+    std::cout << (argument == Truth ? "Proved" : "Not proved") << '\n';
 }
 ```
 
-`Reduce()` records a full `ReductionInfo` trace by default. When only the reduced
-expression is needed, disable tracing to avoid expression snapshots:
+`Reduce()` simplifies an expression in place and returns a trace of the steps it
+took. If you don't need the trace, turn it off for faster results:
 
 ```cpp
-expression.Reduce({ ReductionTraceMode::None });
+argument.Reduce({ ReductionTraceMode::None });
 ```
 
-Both modes apply the same reduction rules and produce the same expression.
+An expression that reduces to `Truth` is always true. Not every valid
+first-order expression will reduce to `Truth`, and large expressions can take a
+long time to reduce.
 
-## Tautology proof example
+## Examples
 
-The `examples/tautology_proofs` project reduces nine proof arguments to `TRUE`.
-Alongside common propositional patterns, it includes quantified applications of
-Euclid's lemma and divisibility of linear combinations, plus contradiction
-arguments for the irrationality of `sqrt(2)` and the infinitude of primes. The
-standard number-theory lemmas are encoded as premises; the example verifies that
-the conclusions follow logically from them.
-
-The example prints the complete reduction trace for each proof. Set
-`ShowReductionInfo` to `false` near the top of its `main.cpp` to print only the
-results.
-
-Build and run it from this repository with:
+[`examples/tautology_proofs`](examples/tautology_proofs) proves nine arguments,
+from modus ponens to the infinitude of primes, and prints each step. The
+number theory proofs take standard lemmas as premises.
 
 ```sh
-cmake -S . -B build -DFOUNDATIONAL_BUILD_EXAMPLES=ON
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFOUNDATIONAL_BUILD_EXAMPLES=ON
 cmake --build build --config Release --target FoundationalTautologyProofs
-ctest --test-dir build -C Release -R TautologyProofs --output-on-failure
 ```
 
-It can also be built as a standalone project against an installed Foundational package:
+## Running the tests
 
 ```sh
-cmake -S examples/tautology_proofs -B example-build -DCMAKE_PREFIX_PATH=/path/to/foundational
-cmake --build example-build --config Release
-```
-
-## Run the test suite
-
-```sh
-cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-## Create a distributable package
+## Contributing
 
-After configuring and building the project:
-
-```sh
-cpack --config build/CPackConfig.cmake -C Release
-```
-
-This produces a versioned archive containing the static library, public headers, CMake package metadata, README, and license.
-
-## Project layout
-
-- `Foundational/` - library headers and implementation
-- `Foundational/Reductions/` - Boolean algebra reduction rules
-- `examples/tautology_proofs/` - runnable implication-as-tautology examples
-- `tests/` - CTest executables, including a soundness fuzzer that checks reductions against random finite models
-- `CMakeLists.txt` - build, test, install, export, and packaging rules
+Bug reports and pull requests are welcome. Please add tests for any change in
+behavior and make sure the test suite passes.
 
 ## License
 
-Foundational is available under the [MIT License](LICENSE).
+Released under the [MIT License](LICENSE).
