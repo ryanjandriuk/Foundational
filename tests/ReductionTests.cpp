@@ -51,6 +51,8 @@ int main()
 	ExpectReduction(L"AND annulment", AND(falsity, b), falsity);
 	ExpectReduction(L"AND idempotence", AND(a, a, b, b), AND(a, b));
 	ExpectReduction(L"OR idempotence", OR(a, a, b, b), OR(a, b));
+	ExpectReduction(L"AND idempotence keeps repeated parameters", AND(p(x, y, y), p(x, y, y)), p(x, y, y));
+	ExpectReduction(L"OR idempotence keeps repeated parameters", OR(p(x, y, x), p(x, y, x)), p(x, y, x));
 	ExpectReduction(L"OR complement", OR(a, NOT(a)), truth);
 	ExpectReduction(L"AND complement", AND(a, NOT(a)), falsity);
 	ExpectReduction(L"OR absorption", OR(a, AND(a, b)), a);

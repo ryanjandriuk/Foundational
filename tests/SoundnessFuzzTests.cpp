@@ -29,6 +29,7 @@ namespace
 	const std::vector<std::wstring> PropositionNames = { L"a", L"b", L"c", L"d", L"e" };
 	const std::vector<std::wstring> UnaryNames = { L"P", L"Q" };
 	const std::vector<std::wstring> BinaryNames = { L"R", L"S" };
+	const std::vector<std::wstring> TernaryNames = { L"T" };
 	const std::vector<std::wstring> ObjectNames = { L"x", L"y", L"z" };
 
 	// std::uniform_int_distribution differs between standard libraries.
@@ -240,6 +241,26 @@ namespace
 		return sum_of_products ? OR(terms) : AND(terms);
 	}
 
+	// Terms like T(x, y, x), few enough that whole terms and the parameters
+	// within them often repeat.
+	Node TernaryFormula(Random& random)
+	{
+		const Predicate predicate(random.Pick(TernaryNames).c_str());
+		const bool disjunction = random.Below(2) == 0;
+		std::vector<Node> terms;
+		const int term_count = 2 + random.Below(3);
+		for (int i = 0; i < term_count; ++i)
+		{
+			const Object first = RandomObject(random);
+			const Object second = RandomObject(random);
+			const Object third = random.Below(2) == 0 ? first : second;
+			const Node term = predicate(first, second, third);
+			terms.push_back(random.Below(4) == 0 ? NOT(term) : term);
+		}
+		const Node formula = disjunction ? OR(terms) : AND(terms);
+		return random.Below(2) == 0 ? formula : RandomQuantifier(random, formula);
+	}
+
 	// ---------- Reporting ----------
 
 	// Node::ToString() uses symbols that not every console locale can print.
@@ -269,7 +290,7 @@ namespace
 		{
 			Model model;
 			model.domain_size = 1 + random.Below(MaxDomainSize);
-			for (const auto* names : { &PropositionNames, &UnaryNames, &BinaryNames })
+			for (const auto* names : { &PropositionNames, &UnaryNames, &BinaryNames, &TernaryNames })
 			{
 				for (const std::wstring& name : *names)
 				{
@@ -346,6 +367,7 @@ int main(int argc, char** argv)
 		{ "first order", FirstOrderFormula, 1000 },
 		{ "deep first order", DeepFirstOrderFormula, 1000 },
 		{ "prenex", PrenexFormula, 1000 },
+		{ "ternary", TernaryFormula, 1000 },
 	};
 
 	const bool custom_run = argc == 3;

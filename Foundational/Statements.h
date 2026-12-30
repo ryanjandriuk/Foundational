@@ -4,16 +4,11 @@
 #include <unordered_map>
 
 
-// ------ TODO ----------
-//
-//	ALL STRINGS SHOULD BE WSTRINGS
-//
-
 FOUNDATIONAL_NAMESPACE_BEGIN
 
 enum class NodeType
 {
-	None, //erm
+	None,								// an empty or moved-from node
 	ArbitraryProposition,				// has no subnodes
 	BooleanAnd,							// has any number of subnodes in any arrangement
 	BooleanOr,							// has any number of subnodes in any arrangement
@@ -41,6 +36,10 @@ namespace detail
 {
 	bool ReductionTraceEnabled();
 	ReductionOptions CurrentReductionOptions();
+
+	// Braced lists can only copy their elements; this moves them.
+	template<typename... Ts>
+	std::vector<Node> MakeNodes(Ts&&... nodes);
 }
 
 typedef std::set<Object> Context;
@@ -107,36 +106,36 @@ public:
 	std::vector<Node> subnodes;
 
 	Node()
-	{
-		type = NodeType::None;
-		data = CreateRef<NodeData>();
-	}
+		: type(NodeType::None)
+		, data(CreateRef<NodeData>())
+	{}
 
+	// Copies are deep: every node owns its own data.
 	Node(const Node& other)
-	{
-		type = other.type;
-		data = other.CopyData(); // maybe mistake here, copy instead?
-		subnodes = other.subnodes;
-	}
+		: type(other.type)
+		, data(other.CopyData())
+		, subnodes(other.subnodes)
+	{}
+
+	// A moved-from node is of type None and has no subnodes.
+	Node(Node&& other) noexcept
+		: type(std::exchange(other.type, NodeType::None))
+		, data(std::move(other.data))
+		, subnodes(std::move(other.subnodes))
+	{}
 
 	Node(NodeType _type, std::vector<Node> _subnodes, Ref<NodeData> _data)
-	{
-		type = _type;
-		subnodes = _subnodes;
-		data = _data;
-	}
+		: type(_type)
+		, data(std::move(_data))
+		, subnodes(std::move(_subnodes))
+	{}
 
 	Node(NodeType _type, std::vector<Node> _subnodes)
-	{
-		type = _type;
-		subnodes = _subnodes;
-		data = CreateRef<NodeData>();
-	}
+		: Node(_type, std::move(_subnodes), CreateRef<NodeData>())
+	{}
 
 	ReductionInfo Reduce(Node& original, ReductionOptions options = {});
 	ReductionInfo Reduce(ReductionOptions options = {});
-	void LogReduce(Node& original);
-	void LogReduce() { LogReduce(*this); }
 
 	bool ExistsWithin(const std::vector<Node>& nodes) const
 	{
@@ -265,8 +264,6 @@ public:
 		return cpy;
 	}
 
-	void GenerativeStep(Node& orig);
-	void GenerativeStep(Node& orig, const Context& cxt);
 	QuantifierStatementInfo GetQuantifierStatementInfo();
 
 	friend bool operator==(const Node& lhs, const Node& rhs);
@@ -274,26 +271,24 @@ public:
 	// TODO: Make these op objects so that associative gathering takes place on expression creation
 	friend Node operator+(Node lhs, Node rhs)
 	{
-		return Node(NodeType::BooleanOr, {lhs, rhs});
+		return Node(NodeType::BooleanOr, detail::MakeNodes(std::move(lhs), std::move(rhs)));
 	}
 	friend Node operator*(Node lhs, Node rhs)
 	{
-		return Node(NodeType::BooleanAnd, { lhs, rhs });
+		return Node(NodeType::BooleanAnd, detail::MakeNodes(std::move(lhs), std::move(rhs)));
 	}
 	friend Node operator!(Node n)
 	{
-		return Node(NodeType::BooleanNot, { n });
+		return Node(NodeType::BooleanNot, detail::MakeNodes(std::move(n)));
 	}
 
-	static void PasteNode(Node& dest, Node src)
+	// Taking the argument by value covers copying and moving, and makes it safe
+	// to assign a node from one of its own subnodes.
+	Node& operator=(Node other) noexcept
 	{
-		dest.type = src.type;
-		dest.subnodes = src.subnodes;
-		dest.data = src.CopyData();
-	}
-	Node& operator=(Node other)
-	{
-		PasteNode(*this, other);
+		std::swap(type, other.type);
+		data.swap(other.data);
+		subnodes.swap(other.subnodes);
 		return *this;
 	}
 
@@ -313,15 +308,7 @@ public:
 	}
 	Node Copy() const 
 	{
-		std::vector<Node> subnode_copies;
-		for (int i = 0; i < subnodes.size(); i++)
-		{
-			subnode_copies.push_back(subnodes[i].Copy());
-		}
-
-		Node copy(type, subnode_copies, CopyData());
-
-		return copy;
+		return *this;
 	}
 
 	friend std::wostream& operator<<(std::wostream& os, const Node& node)
@@ -419,11 +406,6 @@ public:
 		subnodes.erase(subnodes.begin() + ix);
 	}
 
-	void InsertSubnode(std::size_t ix, const Node& node)
-	{
-		subnodes.insert(subnodes.begin() + ix, node);
-	}
-
 	static std::uint64_t unique_int;
 	static Node GetUniqueObject()
 	{
@@ -462,6 +444,15 @@ public:
 	inline bool IsExistentialQuant() const { return type == NodeType::ExistentialQuantifier; }
 	inline bool IsObject() const { return type == NodeType::Object; }
 };
+
+template<typename... Ts>
+std::vector<Node> detail::MakeNodes(Ts&&... nodes)
+{
+	std::vector<Node> result;
+	result.reserve(sizeof...(nodes));
+	(result.push_back(std::forward<Ts>(nodes)), ...);
+	return result;
+}
 
 class NodeHashFn
 {
@@ -523,7 +514,7 @@ public:
 		{
 			throw std::invalid_argument("Cannot construct an Object from a non-object Node.");
 		}
-		PasteNode(*this, n);
+		Node::operator=(std::move(n));
 	}
 
 	friend bool operator<(const Object& lhs, const Object& rhs)
@@ -601,14 +592,9 @@ struct QuantifierStatementInfo
 {
 	QuantifierStatementInfo()
 		: quantified_statement(nullptr)
-		, num_existentials(0)
-		, num_universals(0)
 	{}
 
 	Node* quantified_statement; // Pxy
-	std::uint16_t num_existentials; // number of existentials between Qx and Pxy
-	std::uint16_t num_universals; // number of universals between Qx and Pxy
-
 	std::unordered_map<Object, NodeType, NodeHashFn> quant_types;
 };
 
@@ -636,7 +622,7 @@ inline std::uint64_t WffN(const Expression& node)
 
 inline Node NOT(Node a)
 {
-	return Node(NodeType::BooleanNot, { a });
+	return Node(NodeType::BooleanNot, detail::MakeNodes(std::move(a)));
 }
 
 // AND and OR operations accept both nodes and
@@ -647,15 +633,15 @@ inline Node NOT(Node a)
 inline Node AND(std::vector<Node> children)
 {
 	if (children.empty()) return Truth;
-	return Node(NodeType::BooleanAnd, children);
+	return Node(NodeType::BooleanAnd, std::move(children));
 }
 
 // 1: insert node into vector and continue
 template<typename... Ts>
 Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
 {
-	children.push_back(a);
-	return AND(children, moreNodes...);
+	children.push_back(std::move(a));
+	return AND(std::move(children), std::move(moreNodes)...);
 }
 
 // 2: combine vector into vector and continue
@@ -664,17 +650,17 @@ Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreN
 {
 	for (Size i = 0; i < node_set_2.size(); i++)
 	{
-		node_set_1.push_back(node_set_2[i]);
+		node_set_1.push_back(std::move(node_set_2[i]));
 	}
-	return AND(node_set_1, moreNodes...);
+	return AND(std::move(node_set_1), std::move(moreNodes)...);
 }
 
 // 3: insert node into vector and continue
 template<typename... Ts>
 Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 {
-	otherNodes.emplace(otherNodes.begin(), a);
-	return AND(otherNodes, moreNodes...);
+	otherNodes.insert(otherNodes.begin(), std::move(a));
+	return AND(std::move(otherNodes), std::move(moreNodes)...);
 }
 
 // turns into 1 if moreNodes starts with a Node
@@ -683,39 +669,33 @@ template<typename... Ts>
 Node AND(Node a, Ts... moreNodes)
 {
 	std::vector<Node> children(1);
-	children[0] = a;
-	return AND(children, moreNodes...);
+	children[0] = std::move(a);
+	return AND(std::move(children), std::move(moreNodes)...);
 }
 
 inline Node OR(std::vector<Node> children)
 {
 	if (children.empty()) return Falsity;
-	/*std::vector<Node> newChildren;
-	for (Node child : children)
-	{
-		newChildren.push_back(NOT(child));
-	}*/
-
-	return Node(NodeType::BooleanOr, children);
+	return Node(NodeType::BooleanOr, std::move(children));
 }
 
 template<typename... Ts>
 Node OR(std::vector<Node> children, Node a, Ts... moreNodes)
 {
-	children.push_back(a);
-	return OR(children, moreNodes...);
+	children.push_back(std::move(a));
+	return OR(std::move(children), std::move(moreNodes)...);
 }
 
 template<typename... Ts>
 Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 {
 	std::vector<Node> children(1 + otherNodes.size());
-	children[0] = a;
+	children[0] = std::move(a);
 	for (Size i = 0; i < otherNodes.size(); i++)
 	{
-		children[i + 1] = otherNodes[i];
+		children[i + 1] = std::move(otherNodes[i]);
 	}
-	return OR(children, moreNodes...);
+	return OR(std::move(children), std::move(moreNodes)...);
 }
 
 template<typename... Ts>
@@ -723,45 +703,45 @@ Node OR(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNo
 {
 	for (Size i = 0; i < node_set_2.size(); i++)
 	{
-		node_set_1.push_back(node_set_2[i]);
+		node_set_1.push_back(std::move(node_set_2[i]));
 	}
-	return OR(node_set_1, moreNodes...);
+	return OR(std::move(node_set_1), std::move(moreNodes)...);
 }
 
 template<typename... Ts>
 Node OR(Node a, Ts... moreNodes)
 {
 	std::vector<Node> children(1);
-	children[0] = a;
-	return OR(children, moreNodes...);
+	children[0] = std::move(a);
+	return OR(std::move(children), std::move(moreNodes)...);
 }
 
 
 inline Node IMPLIES(Node a, Node b)
 {
-	return Node(NodeType::BooleanImplies, { a, b });
+	return Node(NodeType::BooleanImplies, detail::MakeNodes(std::move(a), std::move(b)));
 }
 inline Node DOUBLE_IMPLIES(Node a, Node b)
 {
-	return Node(NodeType::BooleanEquivalent, { a, b });
+	return Node(NodeType::BooleanEquivalent, detail::MakeNodes(std::move(a), std::move(b)));
 }
 inline Node LOGICALLY_EQUIVALENT(Node a, Node b)
 {
-	return Node(NodeType::BooleanEquivalent, { a, b });
+	return Node(NodeType::BooleanEquivalent, detail::MakeNodes(std::move(a), std::move(b)));
 }
 inline Node IFF(Node a, Node b)
 {
-	return Node(NodeType::BooleanEquivalent, { a, b });
+	return Node(NodeType::BooleanEquivalent, detail::MakeNodes(std::move(a), std::move(b)));
 }
 
 inline Node FOR_ALL(Object o, Node f)
 {
-	return Node(NodeType::UniversalQuantifier, { o, f });
+	return Node(NodeType::UniversalQuantifier, detail::MakeNodes(std::move(o), std::move(f)));
 }
 
 inline Node FOR_SOME(Object o, Node f)
 {
-	return Node(NodeType::ExistentialQuantifier, { o, f });
+	return Node(NodeType::ExistentialQuantifier, detail::MakeNodes(std::move(o), std::move(f)));
 }
 
 inline Node IS_REFLEXIVE(PropositionalFunction R)

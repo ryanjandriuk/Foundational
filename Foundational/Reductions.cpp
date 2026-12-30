@@ -13,7 +13,7 @@ ReductionInfo QUANT_REDUCTION_Independence(Node& node)
 	{
 		if (!CheckForObj(node.GetQuantifiedStatement(), node.GetQuantObject()))
 		{
-			node = node.GetQuantifiedStatement();
+			node = std::move(node.GetQuantifiedStatement());
 			info.acted = true;
 		}
 	}
@@ -30,17 +30,17 @@ ReductionInfo BA_REDUCTION_NegationOfQuantifier(Node& node)
 	{
 		if (node.subnodes[0].IsUniversalQuant())
 		{
-			node = node.subnodes[0];
+			node = std::move(node.subnodes[0]);
 			node.type = NodeType::ExistentialQuantifier;
-			node.GetQuantifiedStatement() = NOT(node.GetQuantifiedStatement());
+			node.GetQuantifiedStatement() = NOT(std::move(node.GetQuantifiedStatement()));
 			info.acted = true;
 		}
 
 		if (node.subnodes[0].IsExistentialQuant())
 		{
-			node = node.subnodes[0];
+			node = std::move(node.subnodes[0]);
 			node.type = NodeType::UniversalQuantifier;
-			node.GetQuantifiedStatement() = NOT(node.GetQuantifiedStatement());
+			node.GetQuantifiedStatement() = NOT(std::move(node.GetQuantifiedStatement()));
 			info.acted = true;
 		}
 	}
@@ -120,7 +120,7 @@ ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
 				}
 
 				// finally, remove other terms from node.subnodes
-				node = node.subnodes[i];
+				node = std::move(node.subnodes[i]);
 
 				BA_REDUCTION_Cleanup(node);
 
@@ -153,9 +153,8 @@ namespace
 	}
 }
 
-// PRETTY SURE THIS PATTERN OF RECURSIVELY CHECKING 
-// FOR CASES UNDER PRENEX LAW NEEDS TO BE IMPLEMENTED 
-// THROUGHOUT THE OTHER REDUCTIONS
+// Looks for idempotent terms in part, then in any subnode the quantifier could
+// be moved into because the other terms do not mention its object.
 bool r_QUANT_REDUCTION_Idempotent(
 	const Object& quanted_obj,
 	const QuantifierStatementInfo& qs_info,
@@ -391,7 +390,7 @@ ReductionInfo DEF_LogicalImplication(Node& node)
 	if (node.type == NodeType::BooleanImplies)
 	{
 		node.type = NodeType::BooleanOr;
-		node.subnodes[0] = NOT(node.subnodes[0]);
+		node.subnodes[0] = NOT(std::move(node.subnodes[0]));
 		info.acted = true;
 	}
 	info.RecordInfo(node);

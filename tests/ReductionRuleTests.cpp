@@ -156,6 +156,20 @@ int main()
 		}
 	}
 
+	// A rule that is left with a single term becomes that term, and must not
+	// go on to treat the term's own operands or parameters as operands of itself.
+	{
+		const Node nested = AND(a, AND(a, b));
+		const Node pair = AND(AND(a, b), AND(a, b, c));
+		ExpectRule(L"singular OR absorption stops at a shortened term", BA_REDUCTION_SingularAbsorption, ReductionType::SINGULAR_ABSORPTION, OR(a, AND(NOT(a), OR(c, a))), OR(a, OR(c, a)));
+		ExpectRule(L"singular AND absorption stops at a shortened term", BA_REDUCTION_SingularAbsorption, ReductionType::SINGULAR_ABSORPTION, AND(a, OR(NOT(a), AND(c, a))), AND(a, AND(c, a)));
+		ExpectRule(L"singular absorption stops at the last term", BA_REDUCTION_SingularAbsorption, ReductionType::SINGULAR_ABSORPTION, OR(nested, AND(nested, c)), nested);
+		ExpectRule(L"group absorption stops at the last term", BA_REDUCTION_GroupAbsorption, ReductionType::GROUP_ABSORPTION, OR(pair, AND(AND(a, b), AND(a, b, c), d)), pair);
+		ExpectRule(L"OR identity stops at the last term", BA_REDUCTION_Identity, ReductionType::IDENTITY, OR(falsity, AND(a, falsity)), AND(a, falsity));
+		ExpectRule(L"AND identity stops at the last term", BA_REDUCTION_Identity, ReductionType::IDENTITY, AND(truth, OR(a, truth)), OR(a, truth));
+		ExpectRule(L"idempotence keeps repeated parameters", BA_REDUCTION_Idempotent, ReductionType::IDEMPOTENT, OR(p(x, y, x), p(x, y, x)), p(x, y, x));
+	}
+
 	// Quantifier movement and Boolean interaction.
 	ExpectRule(L"universal independence", QUANT_REDUCTION_Independence, ReductionType::QUANTIFIER_INDEPENDENCE, FOR_ALL(x, p(y)), p(y));
 	ExpectRule(L"existential independence", QUANT_REDUCTION_Independence, ReductionType::QUANTIFIER_INDEPENDENCE, FOR_SOME(x, p(y)), p(y));

@@ -13,7 +13,7 @@ ReductionInfo BA_REDUCTION_DoubleNegation(Node& node)
 
 	if (node.type == NodeType::BooleanNot && node.subnodes[0].type == NodeType::BooleanNot)
 	{
-		node = node.subnodes[0].subnodes[0];
+		node = std::move(node.subnodes[0].subnodes[0]);
 		info.acted = true;
 	}
 
@@ -74,10 +74,10 @@ ReductionInfo BA_REDUCTION_Identity(Node& node)
 			if (NodeIsFalse(node.subnodes[i]))
 			{
 				node.subnodes.erase(node.subnodes.begin() + i);
-				BA_REDUCTION_Cleanup(node);
 				info.acted = true;
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
 		info.RecordInfo(node);
 	}
 	else if (node.IsAND())
@@ -88,10 +88,10 @@ ReductionInfo BA_REDUCTION_Identity(Node& node)
 			if (NodeIsTrue(node.subnodes[i]))
 			{
 				node.subnodes.erase(node.subnodes.begin() + i);
-				BA_REDUCTION_Cleanup(node);
 				info.acted = true;
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
 		info.RecordInfo(node);
 	}
 
@@ -131,11 +131,13 @@ ReductionInfo BA_REDUCTION_Annulment(Node& node)
 	}
 	return info;
 }
+// Replaces node with its only child, which can be of any type. A rule that is
+// looping over node.subnodes has to finish the loop before calling this.
 bool BA_REDUCTION_Cleanup(Node& node)
 {
 	if ((node.IsOR() || node.IsAND()) && node.subnodes.size() == 1)
 	{
-		node = node.subnodes[0];
+		node = std::move(node.subnodes[0]);
 		return true;
 	}
 	return false;
@@ -154,13 +156,14 @@ ReductionInfo BA_REDUCTION_Idempotent(Node& node)
 			{
 				if (node.subnodes[i] == node.subnodes[j])
 				{
-					node.subnodes.erase(std::remove(node.subnodes.begin() + i + 1, node.subnodes.end(), node.subnodes[j]), node.subnodes.end());
-					BA_REDUCTION_Cleanup(node);
-					info.RecordInfo(node);
+					node.subnodes.erase(node.subnodes.begin() + j);
+					j--;
 					info.acted = true;
 				}
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
+		info.RecordInfo(node);
 	}
 	return info;
 }
@@ -238,35 +241,40 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 		{
 			for (int j = 0; j < node.subnodes.size(); j++)
 			{
-				if (i != j && node.subnodes[j].IsAND())
+				if (i == j || !node.subnodes[j].IsAND()) continue;
+
+				bool absorbed = false;
+				bool shortened = false;
+				std::vector<Node>& terms = node.subnodes[j].subnodes;
+				for (int term_ix = 0; term_ix < terms.size(); term_ix++)
 				{
-					for (int j_sub_ix = 0; j_sub_ix < node.subnodes[j].subnodes.size(); j_sub_ix++)
+					if (node.subnodes[i] == terms[term_ix])
 					{
-						if (node.subnodes[i] == node.subnodes[j].subnodes[j_sub_ix])
-						{
-							node.subnodes.erase(node.subnodes.begin() + j);
-							if (i > j)
-							{
-								i--;
-							}
-							info.acted = true;
-							BA_REDUCTION_Cleanup(node);
-							// The erased child invalidates node.subnodes[j]; re-evaluate this index.
-							j--;
-							break;
-						}
-						else if (IsOppositeOf(node.subnodes[i], node.subnodes[j].subnodes[j_sub_ix]))
-						{
-							node.subnodes[j].subnodes.erase(
-								std::remove(node.subnodes[j].subnodes.begin(), node.subnodes[j].subnodes.end(), node.subnodes[j].subnodes[j_sub_ix]),
-								node.subnodes[j].subnodes.end());
-							info.acted = true;
-							BA_REDUCTION_Cleanup(node.subnodes[j]);
-						}
+						absorbed = true;
+						break;
+					}
+					if (IsOppositeOf(node.subnodes[i], terms[term_ix]))
+					{
+						terms.erase(terms.begin() + term_ix);
+						term_ix--;
+						shortened = true;
 					}
 				}
+
+				if (absorbed)
+				{
+					node.subnodes.erase(node.subnodes.begin() + j);
+					if (i > j) i--;
+					j--;
+				}
+				else if (shortened)
+				{
+					BA_REDUCTION_Cleanup(node.subnodes[j]);
+				}
+				info.acted |= absorbed || shortened;
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
 	}
 
 	if (node.IsAND())
@@ -275,36 +283,40 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 		{
 			for (int j = 0; j < node.subnodes.size(); j++)
 			{
-				if (i != j && node.subnodes[j].IsOR())
-				{
-					for (int j_sub_ix = 0; j_sub_ix < node.subnodes[j].subnodes.size(); j_sub_ix++)
-					{
-						if (node.subnodes[i] == node.subnodes[j].subnodes[j_sub_ix])
-						{
-							node.subnodes.erase(node.subnodes.begin() + j);
-							if (i > j)
-							{
-								i--;
-							}
-							info.acted = true;
-							BA_REDUCTION_Cleanup(node);
-							// The erased child invalidates node.subnodes[j]; re-evaluate this index.
-							j--;
-							break;
-						}
-						else if (IsOppositeOf(node.subnodes[i], node.subnodes[j].subnodes[j_sub_ix]))
-						{
-							node.subnodes[j].subnodes.erase(
-								std::remove(node.subnodes[j].subnodes.begin(), node.subnodes[j].subnodes.end(), node.subnodes[j].subnodes[j_sub_ix]),
-								node.subnodes[j].subnodes.end());
+				if (i == j || !node.subnodes[j].IsOR()) continue;
 
-							info.acted = true;
-							BA_REDUCTION_Cleanup(node.subnodes[j]);
-						}
+				bool absorbed = false;
+				bool shortened = false;
+				std::vector<Node>& terms = node.subnodes[j].subnodes;
+				for (int term_ix = 0; term_ix < terms.size(); term_ix++)
+				{
+					if (node.subnodes[i] == terms[term_ix])
+					{
+						absorbed = true;
+						break;
+					}
+					if (IsOppositeOf(node.subnodes[i], terms[term_ix]))
+					{
+						terms.erase(terms.begin() + term_ix);
+						term_ix--;
+						shortened = true;
 					}
 				}
+
+				if (absorbed)
+				{
+					node.subnodes.erase(node.subnodes.begin() + j);
+					if (i > j) i--;
+					j--;
+				}
+				else if (shortened)
+				{
+					BA_REDUCTION_Cleanup(node.subnodes[j]);
+				}
+				info.acted |= absorbed || shortened;
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
 	}
 	info.RecordInfo(node);
 
@@ -330,7 +342,6 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 				if (util::IsSubsetOf(node.subnodes[i].subnodes, node.subnodes[j].subnodes))
 				{
 					node.subnodes.erase(node.subnodes.begin() + j);
-					BA_REDUCTION_Cleanup(node);
 
 					j--;
 					if (i > j)
@@ -341,6 +352,7 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
 	}
 
 	if (node.IsAND())
@@ -357,7 +369,6 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 				if (util::IsSubsetOf(node.subnodes[i].subnodes, node.subnodes[j].subnodes))
 				{
 					node.subnodes.erase(node.subnodes.begin() + j);
-					BA_REDUCTION_Cleanup(node);
 
 					j--;
 					if (i > j)
@@ -368,6 +379,7 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 
 			}
 		}
+		if (info.acted) BA_REDUCTION_Cleanup(node);
 	}
 	info.RecordInfo(node);
 
@@ -615,9 +627,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 										node.subnodes.erase(node.subnodes.begin() + red_term);
 										info.acted = true;
 
-										// watch out.
-										// really just make sure we don't
-										// have to do all that looping again
+										// the erased term shifts the indices of p1 and p2
 										if (red_term < p1)
 											p1--;
 										if (red_term < p2)
@@ -699,9 +709,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 										node.subnodes.erase(node.subnodes.begin() + red_term);
 										info.acted = true;
 
-										// watch out.
-										// really just make sure we don't
-										// have to do all that looping again
+										// the erased term shifts the indices of p1 and p2
 										if (red_term < p1)
 											p1--;
 										if (red_term < p2)

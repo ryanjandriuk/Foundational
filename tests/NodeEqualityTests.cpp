@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <type_traits>
 #include <unordered_set>
+#include <utility>
 
 using namespace Foundational;
 
@@ -94,6 +95,31 @@ int main()
 	CHECK(Truth == Proposition(true));
 	CHECK(Falsity == Proposition(false));
 	static_assert(!std::is_constructible_v<Proposition, const char*>);
+
+	static_assert(std::is_nothrow_move_constructible_v<Node>);
+	static_assert(std::is_nothrow_move_assignable_v<Node>);
+	{
+		Node source = AND(a, OR(b, c));
+		const Node* const first_subnode = source.subnodes.data();
+		Node moved = std::move(source);
+		CHECK(moved == AND(a, OR(b, c)));
+		CHECK(moved.subnodes.data() == first_subnode);
+		CHECK(source == Node());
+
+		Node assigned = d;
+		assigned = std::move(moved);
+		CHECK(assigned.subnodes.data() == first_subnode);
+
+		Node copy = assigned;
+		copy.subnodes[0].GetPropData().name = L"d";
+		CHECK(copy == AND(d, OR(b, c)));
+		CHECK(assigned == AND(a, OR(b, c)));
+
+		assigned = assigned.subnodes[1];
+		CHECK(assigned == OR(b, c));
+		assigned = std::move(assigned.subnodes[0]);
+		CHECK(assigned == b);
+	}
 
 	const Node const_proposition = a;
 	static_assert(std::is_same_v<
