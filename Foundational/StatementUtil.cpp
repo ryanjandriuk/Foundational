@@ -68,7 +68,7 @@ bool CheckForObj(const Node& node, const Object& obj)
 	}
 	if (node.IsPropFunc())
 	{
-		for (auto p : node.GetPropFuncParameters())
+		for (const Node& p : node.GetPropFuncParameters())
 		{
 			if (p == obj)
 				return true;

@@ -1,9 +1,102 @@
 #include "BooleanReductions.h"
+#include <cstdint>
 #include <iterator>
 #include <unordered_map>
 #include <unordered_set>
 
 FOUNDATIONAL_NAMESPACE_BEGIN
+
+namespace
+{
+	// A signature is a Bloom filter of a group's terms. Keys and signatures can
+	// rule a match out, but never confirm one.
+	struct TermKey
+	{
+		std::size_t hash;
+		bool negated;
+
+		bool operator==(const TermKey&) const = default;
+		bool MayOppose(const TermKey& other) const
+		{
+			return hash == other.hash && negated != other.negated;
+		}
+		std::uint64_t Bit() const
+		{
+			return std::uint64_t{1} << ((hash * 0x9e3779b97f4a7c15ULL) >> 58);
+		}
+	};
+
+	struct GroupSignature
+	{
+		std::uint64_t positive = 0;
+		std::uint64_t negative = 0;
+
+		bool operator==(const GroupSignature&) const = default;
+		bool MayMention(const TermKey& key) const
+		{
+			return ((positive | negative) & key.Bit()) != 0;
+		}
+		bool MayContain(const GroupSignature& other) const
+		{
+			return (other.positive & ~positive) == 0 && (other.negative & ~negative) == 0;
+		}
+		bool MayOppose(const GroupSignature& other) const
+		{
+			return (positive & other.negative) != 0 || (negative & other.positive) != 0;
+		}
+	};
+
+	TermKey KeyOf(const Node& term)
+	{
+		const Node* base = &term;
+		bool negated = false;
+		while (base->IsNOT())
+		{
+			base = &base->subnodes[0];
+			negated = !negated;
+		}
+		return { NodeHashFn{}(*base), negated };
+	}
+
+	std::vector<TermKey> KeysOf(const std::vector<Node>& terms)
+	{
+		std::vector<TermKey> keys;
+		keys.reserve(terms.size());
+		for (const Node& term : terms)
+		{
+			keys.push_back(KeyOf(term));
+		}
+		return keys;
+	}
+
+	GroupSignature SignatureOf(const std::vector<Node>& terms)
+	{
+		GroupSignature signature;
+		for (const Node& term : terms)
+		{
+			const TermKey key = KeyOf(term);
+			(key.negated ? signature.negative : signature.positive) |= key.Bit();
+		}
+		return signature;
+	}
+
+	std::vector<GroupSignature> SignaturesOf(const std::vector<Node>& terms, NodeType group_type)
+	{
+		std::vector<GroupSignature> signatures;
+		signatures.reserve(terms.size());
+		for (const Node& term : terms)
+		{
+			signatures.push_back(term.type == group_type ? SignatureOf(term.subnodes) : GroupSignature{});
+		}
+		return signatures;
+	}
+
+	template<typename T>
+	void EraseAt(std::vector<T>& values, std::size_t ix)
+	{
+		values.erase(values.begin() + ix);
+	}
+}
 
 ReductionInfo ReduceDoubleNegation(Node& node)
 {
@@ -119,13 +212,15 @@ ReductionInfo ReduceIdempotence(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
+		std::vector<TermKey> keys = KeysOf(node.subnodes);
 		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			for (std::size_t j = i + 1; j < node.subnodes.size(); j++)
 			{
-				if (node.subnodes[i] == node.subnodes[j])
+				if (keys[i] == keys[j] && node.subnodes[i] == node.subnodes[j])
 				{
-					node.subnodes.erase(node.subnodes.begin() + j);
+					EraseAt(node.subnodes, j);
+					EraseAt(keys, j);
 					j--;
 					info.acted = true;
 				}
@@ -146,11 +241,12 @@ ReductionInfo ReduceComplement(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
+		const std::vector<TermKey> keys = KeysOf(node.subnodes);
 		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			for (std::size_t j = i + 1; j < node.subnodes.size(); j++)
 			{
-				if (IsOppositeOf(node.subnodes[i], node.subnodes[j]))
+				if (keys[i].MayOppose(keys[j]) && IsOppositeOf(node.subnodes[i], node.subnodes[j]))
 				{
 					node = Proposition(node.IsOR());
 					info.acted = true;
@@ -195,11 +291,13 @@ ReductionInfo ReduceSingularAbsorption(Node& node)
 	if (node.IsAND() || node.IsOR())
 	{
 		const NodeType group_type = OppositeType(node.type);
+		std::vector<TermKey> keys = KeysOf(node.subnodes);
+		std::vector<GroupSignature> signatures = SignaturesOf(node.subnodes, group_type);
 		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			for (std::size_t j = 0; j < node.subnodes.size(); j++)
 			{
-				if (i == j || node.subnodes[j].type != group_type) continue;
+				if (i == j || !signatures[j].MayMention(keys[i])) continue;
 
 				bool absorbed = false;
 				bool shortened = false;
@@ -221,13 +319,18 @@ ReductionInfo ReduceSingularAbsorption(Node& node)
 
 				if (absorbed)
 				{
-					node.subnodes.erase(node.subnodes.begin() + j);
+					EraseAt(node.subnodes, j);
+					EraseAt(keys, j);
+					EraseAt(signatures, j);
 					if (i > j) i--;
 					j--;
 				}
 				else if (shortened)
 				{
-					CollapseSingleTerm(node.subnodes[j]);
+					Node& group = node.subnodes[j];
+					CollapseSingleTerm(group);
+					keys[j] = KeyOf(group);
+					signatures[j] = group.type == group_type ? SignatureOf(group.subnodes) : GroupSignature{};
 				}
 				info.acted |= absorbed || shortened;
 			}
@@ -248,20 +351,24 @@ ReductionInfo ReduceGroupAbsorption(Node& node)
 	if (node.IsAND() || node.IsOR())
 	{
 		const NodeType group_type = OppositeType(node.type);
+		std::vector<GroupSignature> signatures = SignaturesOf(node.subnodes, group_type);
 		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
+			if (node.subnodes[i].type != group_type) continue;
+
 			for (std::size_t j = 0; j < node.subnodes.size(); j++)
 			{
 				if (i == j
-					|| node.subnodes[i].type != group_type
-					|| node.subnodes[j].type != group_type)
+					|| node.subnodes[j].type != group_type
+					|| !signatures[j].MayContain(signatures[i]))
 				{
 					continue;
 				}
 
 				if (util::IsSubsetOf(node.subnodes[i].subnodes, node.subnodes[j].subnodes))
 				{
-					node.subnodes.erase(node.subnodes.begin() + j);
+					EraseAt(node.subnodes, j);
+					EraseAt(signatures, j);
 					if (i > j) i--;
 					j--;
 					info.acted = true;
@@ -285,7 +392,14 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 	{
 		const NodeType group_type = OppositeType(node.type);
 
-		// Terms that would become common_term if their residuals were removed.
+		const std::vector<GroupSignature> signatures = SignaturesOf(node.subnodes, group_type);
+		GroupSignature all_groups;
+		for (const GroupSignature& signature : signatures)
+		{
+			all_groups.positive |= signature.positive;
+			all_groups.negative |= signature.negative;
+		}
+
 		struct CandidateGroup
 		{
 			Node common_term;
@@ -303,6 +417,10 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 		{
 			if (node.subnodes[absorber_ix].type != group_type) continue;
 
+			const GroupSignature& absorber = signatures[absorber_ix];
+			const GroupSignature residuals{ absorber.negative, absorber.positive };
+			if (!all_groups.MayContain(residuals)) continue;
+
 			std::unordered_set<Node, NodeHashFn> target_residuals;
 			for (const Node& absorber_term : node.subnodes[absorber_ix].subnodes)
 			{
@@ -315,7 +433,7 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 
 			for (std::size_t term_ix = 0; term_ix < node.subnodes.size(); ++term_ix)
 			{
-				if (term_ix == absorber_ix || node.subnodes[term_ix].type != group_type) continue;
+				if (term_ix == absorber_ix || !signatures[term_ix].MayOppose(absorber)) continue;
 
 				std::vector<Node> common_terms;
 				std::unordered_set<Node, NodeHashFn> common_terms_seen;
@@ -332,8 +450,6 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 					}
 				}
 
-				// A term with several residuals (~A~BC) only covers the case
-				// where all of them hold, so it does not cover each one alone.
 				if (common_terms.empty() || term_residuals.size() != 1) continue;
 
 				const Node common_term(group_type, std::move(common_terms));
@@ -407,7 +523,7 @@ namespace
 {
 	std::vector<Node> WithoutIndex(std::vector<Node> nodes, std::size_t ix)
 	{
-		nodes.erase(nodes.begin() + ix);
+		EraseAt(nodes, ix);
 		return nodes;
 	}
 
@@ -427,7 +543,12 @@ namespace
 	// Handles the groups at p1 and p2 for every C in the first that has a ~C in
 	// the second. Keeps p1 and p2 up to date when it erases other groups.
 	// Returns true if it merged the two groups, which ends the search.
-	bool ReduceRedundantPair(Node& node, std::size_t& p1, std::size_t& p2, bool& acted)
+	bool ReduceRedundantPair(
+		Node& node,
+		std::vector<GroupSignature>& signatures,
+		std::size_t& p1,
+		std::size_t& p2,
+		bool& acted)
 	{
 		const NodeType group_type = OppositeType(node.type);
 		for (std::size_t c1 = 0; c1 < node.subnodes[p1].subnodes.size(); c1++)
@@ -449,15 +570,17 @@ namespace
 					return true;
 				}
 
-				// AB + AC + B~C = AC + B~C
 				const std::vector<Node> redundant_terms = UnionOf(rest1, rest2);
+				const GroupSignature redundant_signature = SignatureOf(redundant_terms);
 				for (std::size_t i = 0; i < node.subnodes.size(); i++)
 				{
 					if (i != p1 && i != p2
 						&& node.subnodes[i].type == group_type
+						&& signatures[i] == redundant_signature
 						&& util::SetEquals(node.subnodes[i].subnodes, redundant_terms))
 					{
-						node.subnodes.erase(node.subnodes.begin() + i);
+						EraseAt(node.subnodes, i);
+						EraseAt(signatures, i);
 						if (i < p1) p1--;
 						if (i < p2) p2--;
 						acted = true;
@@ -478,14 +601,15 @@ ReductionInfo ReduceRedundancy(Node& node)
 	if (node.IsAND() || node.IsOR())
 	{
 		const NodeType group_type = OppositeType(node.type);
+		std::vector<GroupSignature> signatures = SignaturesOf(node.subnodes, group_type);
 		bool merged = false;
 		for (std::size_t p1 = 0; !merged && p1 < node.subnodes.size(); p1++)
 		{
 			for (std::size_t p2 = p1 + 1; !merged && p2 < node.subnodes.size(); p2++)
 			{
-				if (node.subnodes[p1].type == group_type && node.subnodes[p2].type == group_type)
+				if (signatures[p1].MayOppose(signatures[p2]))
 				{
-					merged = ReduceRedundantPair(node, p1, p2, info.acted);
+					merged = ReduceRedundantPair(node, signatures, p1, p2, info.acted);
 				}
 			}
 		}

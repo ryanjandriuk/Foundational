@@ -47,7 +47,7 @@ namespace
 	struct Model
 	{
 		int domain_size;
-		std::map<std::wstring, std::uint32_t> truth_tables;	// one bit per argument list
+		std::map<std::wstring, std::uint32_t> truth_tables;
 	};
 
 	using Assignment = std::map<std::wstring, int>;
@@ -124,9 +124,6 @@ namespace
 				throw std::logic_error("Cannot evaluate this type of Node.");
 		}
 	}
-
-	// Draws are made in separate statements because the evaluation order of
-	// function arguments is unspecified.
 
 	Object RandomObject(Random& random)
 	{
@@ -208,8 +205,6 @@ namespace
 		return formula;
 	}
 
-	// (abc) + (~a~bd) + (~cd) + ..., and its dual, the shape the absorption and
-	// redundancy rules look for.
 	Node NormalForm(Random& random)
 	{
 		const bool sum_of_products = random.Below(2) == 0;

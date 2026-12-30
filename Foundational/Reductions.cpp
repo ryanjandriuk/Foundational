@@ -53,8 +53,6 @@ ReductionInfo ReduceCompoundQuantifiers(Node& node)
 			{
 				std::vector<Node> other_terms = node.subnodes;
 				other_terms.erase(other_terms.begin() + i);
-				// Freshen the binder before moving sibling terms into its scope.
-				// Without this, (Qx P(x)) OP R(x) captures the free x in R(x).
 				Object quantified_object(node.subnodes[i].GetQuantObject());
 				bool occurs_in_other_terms = false;
 				for (Node& other_term : other_terms)
@@ -107,6 +105,17 @@ namespace
 		return true;
 	}
 
+	std::vector<Context> ContextsOf(const std::vector<Node>& terms)
+	{
+		std::vector<Context> contexts;
+		contexts.reserve(terms.size());
+		for (const Node& term : terms)
+		{
+			contexts.push_back(term.GatherContext());
+		}
+		return contexts;
+	}
+
 	// Looks for idempotent terms in part, then in any subnode the quantifier could
 	// be moved into because the other terms do not mention its object.
 	bool ReduceIdempotenceWithin(
@@ -120,21 +129,17 @@ namespace
 
 		if (original.QuantifierOperation() == part.type)
 		{
+			const std::vector<Context> contexts = ContextsOf(part.subnodes);
 			for (std::size_t i = 0; i < part.subnodes.size(); i++)
 			{
+				if (!AllOfQuantType(contexts[i], qs_info, original.type)) continue;
+
 				for (std::size_t j = 0; j < part.subnodes.size(); j++)
 				{
-					if (i == j
-						|| !AllOfQuantType(part.subnodes[i].GatherContext(), qs_info, original.type)
-						|| !AllOfQuantType(part.subnodes[j].GatherContext(), qs_info, original.type))
-					{
-						continue;
-					}
+					if (i == j || !AllOfQuantType(contexts[j], qs_info, original.type)) continue;
 
-					for (Object obj : part.subnodes[j].GatherContext())
+					for (const Object& obj : contexts[j])
 					{
-						// a nested part holds only alongside its siblings, so obj
-						// has to be a valid instance for the whole statement
 						if (is_nested && !CanInstantiateWith(original, obj)) continue;
 
 						if (part.subnodes[i].GenerateQuantifiedStatement(obj, quantified_object) == part.subnodes[j])
@@ -152,9 +157,14 @@ namespace
 		{
 			for (Node& subnode : part.subnodes)
 			{
-				Node temp;
-				temp.subnodes = util::Without(part.subnodes, subnode);
-				if (!temp.GatherContext().contains(quantified_object))
+				const bool others_use_object = std::any_of(
+					part.subnodes.begin(),
+					part.subnodes.end(),
+					[&](const Node& other)
+					{
+						return CheckForObj(other, quantified_object) && other != subnode;
+					});
+				if (!others_use_object)
 				{
 					acted |= ReduceIdempotenceWithin(quantified_object, qs_info, original, subnode);
 				}
@@ -197,29 +207,22 @@ ReductionInfo ReduceQuantifiedAbsorption(Node& node)
 
 		if ((node.IsUniversalQuant() && quant_statement.IsOR()) || (node.IsExistentialQuant() && quant_statement.IsAND()))
 		{
+			const std::vector<Context> contexts = ContextsOf(quant_statement.subnodes);
+			const auto uses_object = [&](const Context& context) { return context.contains(quantified_object); };
+			const auto use_count = std::count_if(contexts.begin(), contexts.end(), uses_object);
+
 			for (std::size_t i = 0; i < quant_statement.subnodes.size(); i++)
 			{
+				if (!AllOfQuantType(contexts[i], quant_info, node.type)) continue;
+
 				for (std::size_t j = 0; j < quant_statement.subnodes.size(); j++)
 				{
-					if (i == j
-						|| !AllOfQuantType(quant_statement.subnodes[i].GatherContext(), quant_info, node.type)
-						|| !AllOfQuantType(quant_statement.subnodes[j].GatherContext(), quant_info, node.type))
-					{
-						continue;
-					}
+					if (i == j || !AllOfQuantType(contexts[j], quant_info, node.type)) continue;
 
 					// Ax(P(x) + P(y) + Q) = P(y) + Q, but only if Q is independent of x
-					bool others_use_object = false;
-					for (std::size_t k = 0; k < quant_statement.subnodes.size(); k++)
-					{
-						if (k != i && k != j)
-						{
-							others_use_object |= CheckForObj(quant_statement.subnodes[k], quantified_object);
-						}
-					}
-					if (others_use_object) continue;
+					if (use_count > uses_object(contexts[i]) + uses_object(contexts[j])) continue;
 
-					for (Object obj : quant_statement.subnodes[i].GatherContext())
+					for (const Object& obj : contexts[i])
 					{
 						if (!CanInstantiateWith(node, obj)) continue;
 
@@ -250,9 +253,10 @@ ReductionInfo ReduceQuantifiedAnnulment(Node& node)
 	{
 		Object quantified_object = node.GetQuantObject();
 
-		for (Object obj : node.GetQuantifiedStatement().GatherContext())
+		const std::set<Object> bound_objects = node.GetQuantifiedStatement().QuantifiedObjects();
+		for (const Object& obj : node.GetQuantifiedStatement().GatherContext())
 		{
-			if (node.GetQuantifiedStatement().QuantifiedObjects().contains(obj))
+			if (bound_objects.contains(obj))
 				continue;
 
 			Node reduction = node.GetQuantifiedStatement().GenerateQuantifiedStatement(Object(obj), Object(quantified_object));

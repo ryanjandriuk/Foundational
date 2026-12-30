@@ -26,11 +26,15 @@ namespace
 		ReductionOptions previous_;
 	};
 
+	using RootSnapshot = std::optional<Node>;
+
+	ReductionInfo ReduceWithin(Node& target, Node& root, ReductionOptions options, RootSnapshot& snapshot);
+
 	class ReductionRunner
 	{
 	public:
-		ReductionRunner(Node& root, ReductionInfo& result, ReductionOptions options)
-			: root_(root), result_(result), options_(options)
+		ReductionRunner(Node& root, ReductionInfo& result, ReductionOptions options, RootSnapshot& snapshot)
+			: root_(root), result_(result), options_(options), snapshot_(snapshot)
 		{}
 
 		template<typename Rule>
@@ -47,14 +51,15 @@ namespace
 				return false;
 			}
 
-			result_.acted = true;
 			if (Tracing())
 			{
+				if (!result_.acted) result_.original = *snapshot_;
 				step.original = std::move(*snapshot_);
 				step.reduced = root_;
 				snapshot_.reset();
 				result_.RecordSubstep(std::move(step));
 			}
+			result_.acted = true;
 			return true;
 		}
 
@@ -62,19 +67,18 @@ namespace
 		{
 			for (Node& child : target.subnodes)
 			{
-				ReductionInfo child_reduction = child.Reduce(root_, options_);
+				ReductionInfo child_reduction = ReduceWithin(child, root_, options_, snapshot_);
 				if (!child_reduction.acted)
 				{
 					continue;
 				}
 
-				result_.acted = true;
-				snapshot_.reset();
 				if (Tracing())
 				{
-					child_reduction.reduced = root_;
+					if (!result_.acted) result_.original = child_reduction.original;
 					result_.RecordSubstep(std::move(child_reduction));
 				}
+				result_.acted = true;
 			}
 		}
 
@@ -84,7 +88,7 @@ namespace
 		Node& root_;
 		ReductionInfo& result_;
 		ReductionOptions options_;
-		std::optional<Node> snapshot_;
+		RootSnapshot& snapshot_;
 	};
 }
 
@@ -421,85 +425,94 @@ bool operator<(const Node& lhs, const Node& rhs)
 
 std::uint64_t Node::unique_int = 0;
 
+namespace
+{
+	ReductionInfo ReduceWithin(Node& target, Node& root, ReductionOptions options, RootSnapshot& snapshot)
+	{
+		ReductionInfo info;
+		ReductionRunner runner(root, info, options, snapshot);
+		runner.ReduceChildren(target);
+
+		bool was_reduced;
+		do
+		{
+			was_reduced = false;
+			if (target.IsBooleanOperation())
+			{
+				was_reduced |= runner.Apply(target, ReduceDoubleNegation);
+				was_reduced |= runner.Apply(target, ReduceAssociativity);
+				was_reduced |= runner.Apply(target, ReduceIdentity);
+				was_reduced |= runner.Apply(target, ReduceAnnulment);
+				was_reduced |= runner.Apply(target, ReduceIdempotence);
+				was_reduced |= runner.Apply(target, ReduceComplement);
+
+				if (runner.Apply(target, ReduceDeMorgan))
+				{
+					was_reduced = true;
+					runner.ReduceChildren(target);
+				}
+
+				was_reduced |= runner.Apply(target, ReduceSingularAbsorption);
+				was_reduced |= runner.Apply(target, ReduceGroupAbsorption);
+				was_reduced |= runner.Apply(target, ReducePredistributiveAbsorption);
+				was_reduced |= runner.Apply(target, ReduceRedundancy);
+
+				if (runner.Apply(target, ReduceQuantifierNegation))
+				{
+					was_reduced = true;
+					runner.ReduceChildren(target);
+				}
+
+				if (runner.Apply(target, ReduceCompoundQuantifiers))
+				{
+					was_reduced = true;
+					runner.ReduceChildren(target);
+				}
+			}
+
+			if (target.IsQuantifier())
+			{
+				was_reduced |= runner.Apply(target, ReduceQuantifierIndependence);
+				was_reduced |= runner.Apply(target, ReduceQuantifiedIdempotence);
+				was_reduced |= runner.Apply(target, ReduceQuantifiedAbsorption);
+				was_reduced |= runner.Apply(target, ReduceQuantifiedAnnulment);
+			}
+
+			if (runner.Apply(target, ExpandImplication))
+			{
+				was_reduced = true;
+				runner.ReduceChildren(target);
+			}
+
+			if (runner.Apply(target, ExpandEquivalence))
+			{
+				was_reduced = true;
+				runner.ReduceChildren(target);
+			}
+
+			if (target.IsAND() && !was_reduced && runner.Apply(target, DistributeAnds))
+			{
+				was_reduced = true;
+				runner.ReduceChildren(target);
+			}
+		} while (was_reduced);
+
+		if (info.acted && options.trace == ReductionTraceMode::Full)
+		{
+			info.reduced = root;
+		}
+		return info;
+	}
+}
+
 ReductionInfo Node::Reduce(Node& original, ReductionOptions options)
 {
 	ReductionTraceScope trace_scope(options);
-	ReductionInfo info;
-	info.type = ReductionType::None;
-	if (options.trace == ReductionTraceMode::Full)
+	RootSnapshot snapshot;
+	ReductionInfo info = ReduceWithin(*this, original, options, snapshot);
+	if (!info.acted && options.trace == ReductionTraceMode::Full)
 	{
 		info.original = original;
-	}
-
-	ReductionRunner runner(original, info, options);
-	runner.ReduceChildren(*this);
-
-	bool was_reduced;
-	do
-	{
-		was_reduced = false;
-		if (IsBooleanOperation())
-		{
-			was_reduced |= runner.Apply(*this, ReduceDoubleNegation);
-			was_reduced |= runner.Apply(*this, ReduceAssociativity);
-			was_reduced |= runner.Apply(*this, ReduceIdentity);
-			was_reduced |= runner.Apply(*this, ReduceAnnulment);
-			was_reduced |= runner.Apply(*this, ReduceIdempotence);
-			was_reduced |= runner.Apply(*this, ReduceComplement);
-
-			if (runner.Apply(*this, ReduceDeMorgan))
-			{
-				was_reduced = true;
-				runner.ReduceChildren(*this);
-			}
-
-			was_reduced |= runner.Apply(*this, ReduceSingularAbsorption);
-			was_reduced |= runner.Apply(*this, ReduceGroupAbsorption);
-			was_reduced |= runner.Apply(*this, ReducePredistributiveAbsorption);
-			was_reduced |= runner.Apply(*this, ReduceRedundancy);
-
-			if (runner.Apply(*this, ReduceQuantifierNegation))
-			{
-				was_reduced = true;
-				runner.ReduceChildren(*this);
-			}
-
-			if (runner.Apply(*this, ReduceCompoundQuantifiers))
-			{
-				was_reduced = true;
-				runner.ReduceChildren(*this);
-			}
-		}
-
-		if (IsQuantifier())
-		{
-			was_reduced |= runner.Apply(*this, ReduceQuantifierIndependence);
-			was_reduced |= runner.Apply(*this, ReduceQuantifiedIdempotence);
-			was_reduced |= runner.Apply(*this, ReduceQuantifiedAbsorption);
-			was_reduced |= runner.Apply(*this, ReduceQuantifiedAnnulment);
-		}
-
-		if (runner.Apply(*this, ExpandImplication))
-		{
-			was_reduced = true;
-			runner.ReduceChildren(*this);
-		}
-
-		if (runner.Apply(*this, ExpandEquivalence))
-		{
-			was_reduced = true;
-			runner.ReduceChildren(*this);
-		}
-
-		if (IsAND() && !was_reduced && runner.Apply(*this, DistributeAnds))
-		{
-			was_reduced = true;
-			runner.ReduceChildren(*this);
-		}
-	} while (was_reduced);
-
-	if (options.trace == ReductionTraceMode::Full)
-	{
 		info.reduced = original;
 	}
 	return info;
@@ -518,18 +531,13 @@ Context Node::GatherContext() const
 
 	if (IsPropFunc())
 	{
-		auto params = GetPropFuncParameters();
-		for (auto& obj : params)
+		for (const Node& obj : GetPropFuncParameters())
 			context.insert(obj);
 	}
 
 	for (const Node& subnode : subnodes)
 	{
-		Context subnode_context = subnode.GatherContext();
-		for (auto obj : subnode_context)
-		{
-			context.insert(obj);
-		}
+		context.merge(subnode.GatherContext());
 	}
 
 	return context;
@@ -543,10 +551,7 @@ std::set<Object> Node::QuantifiedObjects() const
 
 	for (const Node& subnode : subnodes)
 	{
-		for (auto obj : subnode.QuantifiedObjects())
-		{
-			objects.insert(obj);
-		}
+		objects.merge(subnode.QuantifiedObjects());
 	}
 
 	return objects;
@@ -565,10 +570,6 @@ void Node::SetQuantifiedObject(Node x)
 
 void Node::SetQuantifiedObject(Node x, Node obj_to_replace)
 {
-	// A nested quantifier that binds the same object shadows the object we
-	// are replacing. Its body belongs to that inner binding, so traversing
-	// into it would turn an alpha-renaming of an outer quantifier into a
-	// semantic change.
 	if (IsQuantifier() && GetQuantObject() == obj_to_replace)
 	{
 		return;

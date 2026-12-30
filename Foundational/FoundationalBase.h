@@ -64,20 +64,6 @@ namespace util {
 		}
 		return str;
 	}
-
-	template<typename T>
-	inline std::vector<T> Without(const std::vector<T>& A, const T& x)
-	{
-		std::vector<T> r;
-		for (T t : A)
-		{
-			if (t != x)
-			{
-				r.push_back(t);
-			}
-		}
-		return r;
-	}
 }
 
 struct QuantifierStatementInfo;
