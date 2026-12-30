@@ -46,7 +46,7 @@ class Node
 {
 public:
 	NodeType type;
-	Ref<NodeData> data;
+	Ref<const NodeData> data;
 	std::vector<Node> subnodes;
 
 	Node()
@@ -56,7 +56,7 @@ public:
 
 	Node(const Node& other)
 		: type(other.type)
-		, data(other.CopyData())
+		, data(other.data)
 		, subnodes(other.subnodes)
 	{}
 
@@ -66,7 +66,7 @@ public:
 		, subnodes(std::move(other.subnodes))
 	{}
 
-	Node(NodeType _type, std::vector<Node> _subnodes, Ref<NodeData> _data)
+	Node(NodeType _type, std::vector<Node> _subnodes, Ref<const NodeData> _data)
 		: type(_type)
 		, data(std::move(_data))
 		, subnodes(std::move(_subnodes))
@@ -90,17 +90,9 @@ public:
 		}
 		return false;
 	}
-	std::wstring PropName() const
+	const std::wstring& PropName() const
 	{
 		return GetPropData().name;
-	}
-	ArbitraryPropositionData& GetPropData()
-	{
-		if (!IsAtomicProp())
-		{
-			throw std::logic_error("Node is not an arbitrary proposition.");
-		}
-		return *static_cast<ArbitraryPropositionData*>(data.get());
 	}
 	const ArbitraryPropositionData& GetPropData() const
 	{
@@ -111,7 +103,7 @@ public:
 		return *static_cast<const ArbitraryPropositionData*>(data.get());
 	}
 
-	std::wstring GetPropFuncName() const
+	const std::wstring& GetPropFuncName() const
 	{
 		return GetPropFuncData().name;
 	}
@@ -119,14 +111,6 @@ public:
 	{
 		GetPropFuncData();
 		return subnodes;
-	}
-	ArbitraryPropositionalFunctionData& GetPropFuncData()
-	{
-		if (!IsPropFunc())
-		{
-			throw std::logic_error("Node is not a propositional function.");
-		}
-		return *static_cast<ArbitraryPropositionalFunctionData*>(data.get());
 	}
 	const ArbitraryPropositionalFunctionData& GetPropFuncData() const
 	{
@@ -137,17 +121,9 @@ public:
 		return *static_cast<const ArbitraryPropositionalFunctionData*>(data.get());
 	}
 
-	std::wstring GetObjectName() const
+	const std::wstring& GetObjectName() const
 	{
 		return GetObjectData().name;
-	}
-	ObjectData& GetObjectData()
-	{
-		if (!IsObject())
-		{
-			throw std::logic_error("Node is not an object.");
-		}
-		return *static_cast<ObjectData*>(data.get());
 	}
 	const ObjectData& GetObjectData() const
 	{
@@ -158,7 +134,7 @@ public:
 		return *static_cast<const ObjectData*>(data.get());
 	}
 
-	std::wstring GetQuantObjectName() const
+	const std::wstring& GetQuantObjectName() const
 	{
 		return GetQuantObject().GetObjectName();
 	}
@@ -230,20 +206,6 @@ public:
 		return *this;
 	}
 
-	Ref<NodeData> CopyData() const
-	{
-		switch (type)
-		{
-			case NodeType::ArbitraryProposition:
-				return CreateRef<ArbitraryPropositionData>(GetPropData());
-			case NodeType::ArbitraryPropositionalFunction:
-				return CreateRef<ArbitraryPropositionalFunctionData>(GetPropFuncData());
-			case NodeType::Object:
-				return CreateRef<ObjectData>(GetObjectData());
-			default:
-				return CreateRef<NodeData>();
-		}
-	}
 	friend std::wostream& operator<<(std::wostream& os, const Node& node)
 	{
 		os << node.ToString();

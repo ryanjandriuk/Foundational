@@ -108,7 +108,7 @@ int main()
 		CHECK(assigned.subnodes.data() == first_subnode);
 
 		Node copy = assigned;
-		copy.subnodes[0].GetPropData().name = L"d";
+		copy.subnodes[0] = d;
 		CHECK(copy == AND(d, OR(b, c)));
 		CHECK(assigned == AND(a, OR(b, c)));
 
@@ -118,10 +118,15 @@ int main()
 		CHECK(assigned == b);
 	}
 
-	const Node const_proposition = a;
 	static_assert(std::is_same_v<
-		decltype(const_proposition.GetPropData()),
+		decltype(std::declval<Node&>().GetPropData()),
 		const ArbitraryPropositionData&>);
+	static_assert(std::is_same_v<
+		decltype(std::declval<Node&>().GetPropFuncData()),
+		const ArbitraryPropositionalFunctionData&>);
+	static_assert(std::is_same_v<
+		decltype(std::declval<Node&>().GetObjectData()),
+		const ObjectData&>);
 
 	CHECK_THROWS(std::logic_error, a.GetObjectName());
 	CHECK_THROWS(std::logic_error, a.GetQuantObject());

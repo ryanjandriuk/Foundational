@@ -36,10 +36,9 @@ namespace
 		template<typename Rule>
 		bool Apply(Node& target, Rule rule)
 		{
-			std::optional<Node> before;
-			if (Tracing())
+			if (Tracing() && !snapshot_)
 			{
-				before.emplace(root_);
+				snapshot_.emplace(root_);
 			}
 
 			ReductionInfo step = rule(target);
@@ -51,8 +50,9 @@ namespace
 			result_.acted = true;
 			if (Tracing())
 			{
-				step.original = std::move(*before);
+				step.original = std::move(*snapshot_);
 				step.reduced = root_;
+				snapshot_.reset();
 				result_.RecordSubstep(std::move(step));
 			}
 			return true;
@@ -69,6 +69,7 @@ namespace
 				}
 
 				result_.acted = true;
+				snapshot_.reset();
 				if (Tracing())
 				{
 					child_reduction.reduced = root_;
@@ -83,6 +84,7 @@ namespace
 		Node& root_;
 		ReductionInfo& result_;
 		ReductionOptions options_;
+		std::optional<Node> snapshot_;
 	};
 }
 
@@ -183,12 +185,12 @@ namespace
 				return true;
 
 			case NodeType::ArbitraryProposition:
-				return lhs.PropName() == rhs.PropName();
+				return lhs.data == rhs.data || lhs.PropName() == rhs.PropName();
 
 			case NodeType::Object:
 			{
-				const std::wstring lhs_name = lhs.GetObjectName();
-				const std::wstring rhs_name = rhs.GetObjectName();
+				const std::wstring& lhs_name = lhs.GetObjectName();
+				const std::wstring& rhs_name = rhs.GetObjectName();
 				const auto lhs_binding = FindBinding(bindings, lhs_name, true);
 				const auto rhs_binding = FindBinding(bindings, rhs_name, false);
 				if (lhs_binding || rhs_binding)
