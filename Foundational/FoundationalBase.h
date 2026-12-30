@@ -4,10 +4,8 @@
 #include <cstdint>
 #include <utility>
 #include <string>
-#include <iostream>
+#include <ostream>
 #include <vector>
-#include <clocale>
-#include <locale>
 #include <set>
 #include <functional>
 #include <algorithm>
@@ -21,8 +19,6 @@ Ref<T> CreateRef(Args&&... args)
 {
 	return std::make_shared<T>(std::forward<Args>(args)...);
 }
-
-using Size = std::size_t;
 
 #define FOUNDATIONAL_NAMESPACE_BEGIN namespace Foundational {
 #define FOUNDATIONAL_NAMESPACE_END }
@@ -59,8 +55,6 @@ namespace util {
 	{
 		return IsSubsetOf(set1, set2) && IsSubsetOf(set2, set1);
 	}
-
-
 
 	inline std::wstring ReplaceAll(std::wstring str, const std::wstring& from, const std::wstring& to) {
 		std::size_t start_pos = 0;

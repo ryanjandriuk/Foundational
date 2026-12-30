@@ -10,7 +10,7 @@ namespace
 
 	void ExpectReduction(const Node& input, const Node& expected)
 	{
-		Node actual = input.Copy();
+		Node actual = input;
 		actual.Reduce();
 		if (actual != expected)
 		{
@@ -22,7 +22,7 @@ namespace
 
 	void ExerciseReduction(const Node& input)
 	{
-		Node actual = input.Copy();
+		Node actual = input;
 		const ReductionInfo info = actual.Reduce();
 		(void)info.ToString();
 
@@ -70,9 +70,6 @@ void TestCases0()
 	TEST(NOT(OR(a, b)), AND(NOT(a), NOT(b)));
 	TEST(NOT(AND(a, b)), OR(NOT(a), NOT(b)));
 
-	//std::wcout << "\nDistribute:\n";
-	//TEST(AND(a, OR(c, b)), OR(AND(a, c), AND(a, b)));
-	//TEST(AND(OR(a, b), OR(c, d)));
 	TEST(
 		OR(AND(a, b), AND(a, NOT(c)), AND(b, c)), 
 		OR(AND(a, NOT(c)), AND(b, c)));

@@ -335,7 +335,7 @@ namespace
 			std::string problem;
 			try
 			{
-				Node reduced = original.Copy();
+				Node reduced = original;
 				reduced.Reduce({ seed % 2 == 0 ? ReductionTraceMode::None : ReductionTraceMode::Full });
 				if (!PreservesMeaning(original, reduced, random))
 				{

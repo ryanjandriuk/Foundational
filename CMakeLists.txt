@@ -10,7 +10,7 @@ set(FOUNDATIONAL_SOURCES
     Foundational/StatementUtil.cpp
     Foundational/Statements.cpp
     Foundational/SetTheory.cpp
-    Foundational/Reductions/BAReductions.cpp
+    Foundational/Reductions/BooleanReductions.cpp
 )
 
 add_library(Foundational STATIC ${FOUNDATIONAL_SOURCES})

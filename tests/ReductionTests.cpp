@@ -9,7 +9,7 @@ namespace
 
 	void ExpectReduction(const wchar_t* description, Node input, const Node& expected)
 	{
-		Node actual = input.Copy();
+		Node actual = input;
 		actual.Reduce();
 		if (actual != expected)
 		{
@@ -18,7 +18,7 @@ namespace
 			++failures;
 		}
 
-		Node untraced = input.Copy();
+		Node untraced = input;
 		const ReductionInfo untraced_info = untraced.Reduce({ ReductionTraceMode::None });
 		if (untraced != expected)
 		{

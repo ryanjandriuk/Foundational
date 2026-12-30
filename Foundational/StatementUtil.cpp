@@ -1,63 +1,46 @@
 #include "StatementUtil.h"
+#include <optional>
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
-bool NodeIsFalse(const Node& input)
+namespace
 {
-	const Node* node = &input;
-	int not_count = 0;
-	while (node->type == NodeType::BooleanNot)
+	// The truth value of a constant that is negated any number of times.
+	std::optional<bool> ConstantValue(const Node& input)
 	{
-		node = &node->subnodes[0];
-		not_count++;
-	}
-	if (node->type == NodeType::ArbitraryProposition)
-	{
-		if (node->PropName() == TruthName)
+		const Node* node = &input;
+		bool negated = false;
+		while (node->IsNOT())
 		{
-			return (not_count % 2) == 1;
+			node = &node->subnodes[0];
+			negated = !negated;
 		}
-		else if (node->PropName() == FalsityName)
-		{
-			return (not_count % 2) == 0;
-		}
-	}
-	// an empty OR is false, an empty AND is true
-	if (node->subnodes.empty() && (node->IsOR() || node->IsAND()))
-	{
-		return node->IsOR() == ((not_count % 2) == 0);
-	}
 
-	return false; // can't be sure
+		if (node->IsAtomicProp())
+		{
+			const std::wstring& name = node->GetPropData().name;
+			if (name == TruthName) return !negated;
+			if (name == FalsityName) return negated;
+		}
+		// an empty AND is true, an empty OR is false
+		if (node->subnodes.empty() && (node->IsAND() || node->IsOR()))
+		{
+			return node->IsAND() != negated;
+		}
+		return std::nullopt;
+	}
 }
-bool NodeIsTrue(const Node& input)
+
+bool NodeIsFalse(const Node& node)
 {
-	const Node* node = &input;
-	int not_count = 0;
-	while (node->type == NodeType::BooleanNot)
-	{
-		node = &node->subnodes[0];
-		not_count++;
-	}
-	if (node->type == NodeType::ArbitraryProposition)
-	{
-		if (node->PropName() == TruthName)
-		{
-			return (not_count % 2) == 0;
-		}
-		else if (node->PropName() == FalsityName)
-		{
-			return (not_count % 2) == 1;
-		}
-	}
-	// an empty OR is false, an empty AND is true
-	if (node->subnodes.empty() && (node->IsOR() || node->IsAND()))
-	{
-		return node->IsAND() == ((not_count % 2) == 0);
-	}
-
-	return false; // can't be sure
+	return ConstantValue(node) == false;
 }
+
+bool NodeIsTrue(const Node& node)
+{
+	return ConstantValue(node) == true;
+}
+
 bool IsOppositeOf(const Node& lhs_input, const Node& rhs_input)
 {
 	const Node* lhs = &lhs_input;
@@ -246,6 +229,13 @@ NodeType OppositeType(NodeType x)
 	if (x == NodeType::BooleanAnd) return NodeType::BooleanOr;
 	if (x == NodeType::BooleanOr) return NodeType::BooleanAnd;
 	throw std::invalid_argument("Only BooleanAnd and BooleanOr have opposite types.");
+}
+
+Node BooleanOperation(NodeType type, std::vector<Node> terms)
+{
+	if (type == NodeType::BooleanAnd) return AND(std::move(terms));
+	if (type == NodeType::BooleanOr) return OR(std::move(terms));
+	throw std::invalid_argument("Expected BooleanAnd or BooleanOr.");
 }
 
 FOUNDATIONAL_NAMESPACE_END

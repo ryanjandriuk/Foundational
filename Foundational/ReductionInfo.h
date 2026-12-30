@@ -5,30 +5,27 @@ FOUNDATIONAL_NAMESPACE_BEGIN
 
 enum class ReductionType
 {
-	NONE,
-	DOUBLE_NEGATION,
-	GATHER_ASSOCIATIVITY,
-	IDENTITY,
-	ANNULMENT,
-	IDEMPOTENT,
-	COMPLEMENT,
-	DEMORGANS,
-	SINGULAR_ABSORPTION,
-	GROUP_ABSORPTION,
-	PREDISTRIBUTIVE_ABSORPTION,
-	DISTRIBUTE_ANDS,
-	REDUNDANCY,
-	QUANTIFIER_INDEPENDENCE,
-	NEGATION_OF_QUANTIFIER,
-	COMPOUND_QUANTIFIERS,
-	QUANT_IDEMPOTENT,
-	QUANT_COMPLEMENT,
-	QUANT_ABSORPTION,
-	QUANT_ANNULMENT,
-
-
-	DEF_LOGICAL_IMPLICATION,
-	DEF_LOGICAL_EQUIVALENCE
+	None,
+	DoubleNegation,
+	Associativity,
+	Identity,
+	Annulment,
+	Idempotence,
+	Complement,
+	DeMorgan,
+	SingularAbsorption,
+	GroupAbsorption,
+	PredistributiveAbsorption,
+	Distribution,
+	Redundancy,
+	QuantifierIndependence,
+	QuantifierNegation,
+	CompoundQuantifiers,
+	QuantifiedIdempotence,
+	QuantifiedAbsorption,
+	QuantifiedAnnulment,
+	ImplicationDefinition,
+	EquivalenceDefinition
 };
 
 struct ReductionInfo
@@ -43,7 +40,7 @@ struct ReductionInfo
 	ReductionInfo()
 		: acted(false)
 		, original(Node())
-		, type(ReductionType::NONE)
+		, type(ReductionType::None)
 		, info(std::vector<Node>())
 		, substeps(std::vector<ReductionInfo>())
 	{}
@@ -85,7 +82,7 @@ struct ReductionInfo
 		std::wstring str;
 		switch (type)
 		{
-			case ReductionType::NONE:
+			case ReductionType::None:
 			{
 				if (substeps.size() == 0)
 				{
@@ -97,7 +94,7 @@ struct ReductionInfo
 				{
 					std::wstring substeps_string = substeps[i].ToString();
 
-					if (substeps[i].type != ReductionType::NONE)
+					if (substeps[i].type != ReductionType::None)
 					{
 						substeps_string = L"\t" + util::ReplaceAll(substeps_string, L"\n", L"\n\t") + L"\n\n";
 					}
@@ -107,7 +104,7 @@ struct ReductionInfo
 
 				std::wstring substeps_string = substeps[substeps.size() - 1].ToString();
 
-				if (substeps[substeps.size() - 1].type != ReductionType::NONE)
+				if (substeps[substeps.size() - 1].type != ReductionType::None)
 				{
 					substeps_string = L"\t" + util::ReplaceAll(substeps_string, L"\n", L"\n\t") + L"\n\n";
 				}
@@ -116,79 +113,75 @@ struct ReductionInfo
 			}
 			break;
 
-			case ReductionType::DOUBLE_NEGATION:
+			case ReductionType::DoubleNegation:
 				str += L"Double Negation\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::GATHER_ASSOCIATIVITY:
+			case ReductionType::Associativity:
 				str += L"Gather Associativity\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::IDENTITY:
+			case ReductionType::Identity:
 				str += L"Identity\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::ANNULMENT:
+			case ReductionType::Annulment:
 				str += L"Annulment\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::IDEMPOTENT:
+			case ReductionType::Idempotence:
 				str += L"Idempotent\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::COMPLEMENT:
+			case ReductionType::Complement:
 				str += L"Complement\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::DEMORGANS:
+			case ReductionType::DeMorgan:
 				str += L"DeMorgan's\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::SINGULAR_ABSORPTION:
-				str += L"Singluar Absorption\n" + info[0].ToString() + L" -> " + info[1].ToString();
+			case ReductionType::SingularAbsorption:
+				str += L"Singular Absorption\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::GROUP_ABSORPTION:
+			case ReductionType::GroupAbsorption:
 				str += L"Group Absorption\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::PREDISTRIBUTIVE_ABSORPTION:
+			case ReductionType::PredistributiveAbsorption:
 				str += L"Predistributive Absorption\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::DISTRIBUTE_ANDS:
+			case ReductionType::Distribution:
 				str += L"Distribute over and's\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::REDUNDANCY:
+			case ReductionType::Redundancy:
 				str += L"Redundancy\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::QUANTIFIER_INDEPENDENCE:
+			case ReductionType::QuantifierIndependence:
 				str += L"Independence:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::NEGATION_OF_QUANTIFIER:
+			case ReductionType::QuantifierNegation:
 				str += L"Negation of Quantifier:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::COMPOUND_QUANTIFIERS:
+			case ReductionType::CompoundQuantifiers:
 				str += L"Compound Quantifiers:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::QUANT_IDEMPOTENT:
+			case ReductionType::QuantifiedIdempotence:
 				str += L"Idempotent:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::QUANT_COMPLEMENT:
-				str += L"Complement:\n" + info[0].ToString() + L" -> " + info[1].ToString();
-				break;
-
-			case ReductionType::QUANT_ABSORPTION:
+			case ReductionType::QuantifiedAbsorption:
 				str += L"Absorption:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::QUANT_ANNULMENT:
+			case ReductionType::QuantifiedAnnulment:
 				str += L"Annulment with " + info[3].ToString() + L" in place of " + info[2].ToString() + L":\n";
 				str += L"::\t" + info[0].ToString() + L"\n";
 				{
@@ -202,7 +195,7 @@ struct ReductionInfo
 					{
 						std::wstring substeps_string = substeps[i].ToString();
 
-						if (substeps[i].type != ReductionType::NONE)
+						if (substeps[i].type != ReductionType::None)
 						{
 							substeps_string = L"\t" + util::ReplaceAll(substeps_string, L"\n", L"\n\t") + L"\n\n";
 						}
@@ -212,7 +205,7 @@ struct ReductionInfo
 
 					std::wstring substeps_string = substeps[substeps.size() - 1].ToString();
 
-					if (substeps[substeps.size() - 1].type != ReductionType::NONE)
+					if (substeps[substeps.size() - 1].type != ReductionType::None)
 					{
 						substeps_string = L"\t" + util::ReplaceAll(substeps_string, L"\n", L"\n\t") + L"\n\n";
 					}
@@ -222,16 +215,16 @@ struct ReductionInfo
 				str += L"->\t" + info[1].ToString();
 				break;
 
-			case ReductionType::DEF_LOGICAL_IMPLICATION:
+			case ReductionType::ImplicationDefinition:
 				str += L"Definition of Logical Implication:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 
-			case ReductionType::DEF_LOGICAL_EQUIVALENCE:
+			case ReductionType::EquivalenceDefinition:
 				str += L"Definition of Logical Equivalence:\n" + info[0].ToString() + L" -> " + info[1].ToString();
 				break;
 		}
 
-		if (type != ReductionType::NONE)
+		if (type != ReductionType::None)
 		{
 			str += L"\nOriginal:\t" + original.ToString() + L"\nReduced:\t" + reduced.ToString();
 		}

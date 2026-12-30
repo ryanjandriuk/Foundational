@@ -4,10 +4,10 @@
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
-ReductionInfo QUANT_REDUCTION_Independence(Node& node)
+ReductionInfo ReduceQuantifierIndependence(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::QUANTIFIER_INDEPENDENCE;
+	info.type = ReductionType::QuantifierIndependence;
 	info.RecordInfo(node);
 	if (node.IsQuantifier())
 	{
@@ -21,56 +21,27 @@ ReductionInfo QUANT_REDUCTION_Independence(Node& node)
 
 	return info;
 }
-ReductionInfo BA_REDUCTION_NegationOfQuantifier(Node& node)
+
+ReductionInfo ReduceQuantifierNegation(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::NEGATION_OF_QUANTIFIER;
+	info.type = ReductionType::QuantifierNegation;
 	info.RecordInfo(node);
-	if (node.IsNOT())
+	if (node.IsNOT() && node.subnodes[0].IsQuantifier())
 	{
-		if (node.subnodes[0].IsUniversalQuant())
-		{
-			node = std::move(node.subnodes[0]);
-			node.type = NodeType::ExistentialQuantifier;
-			node.GetQuantifiedStatement() = NOT(std::move(node.GetQuantifiedStatement()));
-			info.acted = true;
-		}
-
-		if (node.subnodes[0].IsExistentialQuant())
-		{
-			node = std::move(node.subnodes[0]);
-			node.type = NodeType::UniversalQuantifier;
-			node.GetQuantifiedStatement() = NOT(std::move(node.GetQuantifiedStatement()));
-			info.acted = true;
-		}
+		node = std::move(node.subnodes[0]);
+		node.type = node.IsUniversalQuant() ? NodeType::ExistentialQuantifier : NodeType::UniversalQuantifier;
+		node.GetQuantifiedStatement() = NOT(std::move(node.GetQuantifiedStatement()));
+		info.acted = true;
 	}
 	info.RecordInfo(node);
 	return info;
 }
-bool QUANT_CheckUniqueQuants(Node& node, Object obj)
-{
-	bool acted = false;
 
-	if (node.IsQuantifier() && node.GetQuantObject() == obj)
-	{
-		node.SetQuantifiedObject(Object::GetUniqueObject());
-		acted = true;
-	}
-
-	for (Node& subnode : node.subnodes)
-	{
-		acted |= QUANT_CheckUniqueQuants(subnode, obj);
-	}
-
-	return acted;
-}
-
-
-
-ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
+ReductionInfo ReduceCompoundQuantifiers(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::COMPOUND_QUANTIFIERS;
+	info.type = ReductionType::CompoundQuantifiers;
 	info.RecordInfo(node);
 
 	if (node.IsAND() || node.IsOR())
@@ -104,27 +75,13 @@ ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
 					node.subnodes[i].SetQuantifiedObject(unique_object);
 				}
 
-				for (Node& other_term : other_terms)
-				{
-					QUANT_CheckUniqueQuants(other_term, node.subnodes[i].GetQuantObject());
-				}
-					
 				// move all other terms inside the quantifier
-				if (node.IsAND())
-				{
-					node.subnodes[i].GetQuantifiedStatement() = AND(node.subnodes[i].GetQuantifiedStatement(), other_terms);
-				}
-				else if (node.IsOR())
-				{
-					node.subnodes[i].GetQuantifiedStatement() = OR(node.subnodes[i].GetQuantifiedStatement(), other_terms);
-				}
-
-				// finally, remove other terms from node.subnodes
-				node = std::move(node.subnodes[i]);
-
-				BA_REDUCTION_Cleanup(node);
-
+				Node quantifier = std::move(node.subnodes[i]);
+				other_terms.insert(other_terms.begin(), std::move(quantifier.GetQuantifiedStatement()));
+				quantifier.GetQuantifiedStatement() = BooleanOperation(node.type, std::move(other_terms));
+				node = std::move(quantifier);
 				info.acted = true;
+				break;
 			}
 		}
 	}
@@ -151,136 +108,93 @@ namespace
 		}
 		return true;
 	}
-}
 
-// Looks for idempotent terms in part, then in any subnode the quantifier could
-// be moved into because the other terms do not mention its object.
-bool r_QUANT_REDUCTION_Idempotent(
-	const Object& quanted_obj,
-	const QuantifierStatementInfo& qs_info,
-	const Node& original,
-	Node& part)
-{
-	bool acted = false;
-	const bool is_nested = &part != qs_info.quantified_statement;
-
-	// if the particle is of the given type, check for idempotence
-	if (original.QuantifierOperation() == part.type)
+	// Looks for idempotent terms in part, then in any subnode the quantifier could
+	// be moved into because the other terms do not mention its object.
+	bool ReduceIdempotenceWithin(
+		const Object& quantified_object,
+		const QuantifierStatementInfo& qs_info,
+		const Node& original,
+		Node& part)
 	{
-		for (int i = 0; i < part.subnodes.size(); i++)
+		bool acted = false;
+		const bool is_nested = &part != qs_info.quantified_statement;
+
+		// if the particle is of the given type, check for idempotence
+		if (original.QuantifierOperation() == part.type)
 		{
-			for (int j = 0; j < part.subnodes.size(); j++)
+			for (int i = 0; i < part.subnodes.size(); i++)
 			{
-				if (i == j
-					|| !AllOfQuantType(part.subnodes[i].GatherContext(), qs_info, original.type)
-					|| !AllOfQuantType(part.subnodes[j].GatherContext(), qs_info, original.type))
+				for (int j = 0; j < part.subnodes.size(); j++)
 				{
-					continue;
-				}
-
-				for (Object obj : part.subnodes[j].GatherContext())
-				{
-					// a nested part holds only alongside its siblings, so obj
-					// has to be a valid instance for the whole statement
-					if (is_nested && !CanInstantiateWith(original, obj)) continue;
-
-					if (part.subnodes[i].GenerateQuantifiedStatement(obj, quanted_obj) == part.subnodes[j])
-					{
-						part.RemoveSubnode(j);
-						BA_REDUCTION_Cleanup(part);
-						return true;
-					}
-				}
-			}
-		}
-	}
-
-	// check for another path under prenex law
-	if (part.IsBooleanOperation())
-	{
-		for (Node& subnode : part.subnodes)
-		{
-			Node temp;
-			temp.subnodes = util::Without(part.subnodes, subnode);
-			if (!temp.GatherContext().contains(quanted_obj))
-			{
-				acted |= r_QUANT_REDUCTION_Idempotent(quanted_obj, qs_info, original, subnode);
-			}
-		}
-	}
-
-	return acted;
-}
-ReductionInfo QUANT_REDUCTION_Idempotent(Node& node)
-{
-	ReductionInfo info;
-	info.type = ReductionType::QUANT_IDEMPOTENT;
-	info.RecordInfo(node);
-	if (node.IsQuantifier())
-	{
-		Object quanted_obj = node.GetQuantObject();
-		QuantifierStatementInfo quant_info = node.GetQuantifierStatementInfo();
-		Node& quant_statement = *quant_info.quantified_statement;
-
-		info.acted = r_QUANT_REDUCTION_Idempotent(quanted_obj, quant_info, node, quant_statement);
-	} 
-	info.RecordInfo(node);
-
-	return info;
-}
-ReductionInfo QUANT_REDUCTION_Complement(Node& node)
-{
-	ReductionInfo info;
-	info.type = ReductionType::QUANT_COMPLEMENT;
-	info.RecordInfo(node);
-
-	if (node.IsQuantifier())
-	{
-		Object quanted_obj = node.GetQuantObject();
-
-		QuantifierStatementInfo quant_info = node.GetQuantifierStatementInfo();
-		Node& quant_statement = *quant_info.quantified_statement;
-
-		if ((node.IsUniversalQuant() && quant_statement.IsAND()) || (node.IsExistentialQuant() && quant_statement.IsOR()))
-		{
-			for (int i = 0; i < quant_statement.subnodes.size(); i++)
-			{
-				for (int j = i + 1; j < quant_statement.subnodes.size(); j++)
-				{
-					if (   !AllOfQuantType(quant_statement.subnodes[i].GatherContext(), quant_info, node.type)
-						|| !AllOfQuantType(quant_statement.subnodes[j].GatherContext(), quant_info, node.type))
+					if (i == j
+						|| !AllOfQuantType(part.subnodes[i].GatherContext(), qs_info, original.type)
+						|| !AllOfQuantType(part.subnodes[j].GatherContext(), qs_info, original.type))
 					{
 						continue;
 					}
 
-					for (Object obj : quant_statement.subnodes[j].GatherContext())
+					for (Object obj : part.subnodes[j].GatherContext())
 					{
-						if (IsOppositeOf(
-							quant_statement.subnodes[i].GenerateQuantifiedStatement(obj, quanted_obj),
-							quant_statement.subnodes[j]
-						))
-						{
+						// a nested part holds only alongside its siblings, so obj
+						// has to be a valid instance for the whole statement
+						if (is_nested && !CanInstantiateWith(original, obj)) continue;
 
-							quant_statement = Proposition(quant_statement.IsOR());
-							info.acted = true;
+						if (part.subnodes[i].GenerateQuantifiedStatement(obj, quantified_object) == part.subnodes[j])
+						{
+							part.RemoveSubnode(j);
+							CollapseSingleTerm(part);
+							return true;
 						}
 					}
 				}
 			}
 		}
+
+		// check for another path under prenex law
+		if (part.IsBooleanOperation())
+		{
+			for (Node& subnode : part.subnodes)
+			{
+				Node temp;
+				temp.subnodes = util::Without(part.subnodes, subnode);
+				if (!temp.GatherContext().contains(quantified_object))
+				{
+					acted |= ReduceIdempotenceWithin(quantified_object, qs_info, original, subnode);
+				}
+			}
+		}
+
+		return acted;
 	}
+}
+
+ReductionInfo ReduceQuantifiedIdempotence(Node& node)
+{
+	ReductionInfo info;
+	info.type = ReductionType::QuantifiedIdempotence;
+	info.RecordInfo(node);
+	if (node.IsQuantifier())
+	{
+		Object quantified_object = node.GetQuantObject();
+		QuantifierStatementInfo quant_info = node.GetQuantifierStatementInfo();
+		Node& quant_statement = *quant_info.quantified_statement;
+
+		info.acted = ReduceIdempotenceWithin(quantified_object, quant_info, node, quant_statement);
+	} 
 	info.RecordInfo(node);
 
 	return info;
 }
-ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
+
+ReductionInfo ReduceQuantifiedAbsorption(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::QUANT_ABSORPTION;
+	info.type = ReductionType::QuantifiedAbsorption;
 	info.RecordInfo(node);
 	if (node.IsQuantifier())
 	{
-		Object quanted_obj = node.GetQuantObject();
+		Object quantified_object = node.GetQuantObject();
 
 		QuantifierStatementInfo quant_info = node.GetQuantifierStatementInfo();
 		Node& quant_statement = *quant_info.quantified_statement;
@@ -304,7 +218,7 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 					{
 						if (k != i && k != j)
 						{
-							others_use_object |= CheckForObj(quant_statement.subnodes[k], quanted_obj);
+							others_use_object |= CheckForObj(quant_statement.subnodes[k], quantified_object);
 						}
 					}
 					if (others_use_object) continue;
@@ -313,11 +227,11 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 					{
 						if (!CanInstantiateWith(node, obj)) continue;
 
-						if (quant_statement.subnodes[j].GenerateQuantifiedStatement(obj, quanted_obj) ==
+						if (quant_statement.subnodes[j].GenerateQuantifiedStatement(obj, quantified_object) ==
 							quant_statement.subnodes[i])
 						{
 							quant_statement.subnodes.erase(quant_statement.subnodes.begin() + j);
-							BA_REDUCTION_Cleanup(quant_statement);
+							CollapseSingleTerm(quant_statement);
 							info.acted = true;
 							info.RecordInfo(node);
 							return info;
@@ -331,23 +245,21 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 
 	return info;
 }
-ReductionInfo QUANT_REDUCTION_Annulment(Node& node)
+
+ReductionInfo ReduceQuantifiedAnnulment(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::QUANT_ANNULMENT;
+	info.type = ReductionType::QuantifiedAnnulment;
 	if (node.IsQuantifier())
 	{
-		Object quanted_obj = node.GetQuantObject();
-
-		QuantifierStatementInfo quant_info = node.GetQuantifierStatementInfo();
-		Node& quant_statement = *quant_info.quantified_statement;
+		Object quantified_object = node.GetQuantObject();
 
 		for (Object obj : node.GetQuantifiedStatement().GatherContext())
 		{
 			if (node.GetQuantifiedStatement().QuantifiedObjects().contains(obj))
 				continue;
 
-			Node reduction = node.GetQuantifiedStatement().GenerateQuantifiedStatement(Object(obj), Object(quanted_obj));
+			Node reduction = node.GetQuantifiedStatement().GenerateQuantifiedStatement(Object(obj), Object(quantified_object));
 			// Reducing an instance is expensive, so rule out hopeless ones first.
 			if (HasCounterexample(reduction, node.IsExistentialQuant()))
 				continue;
@@ -373,7 +285,7 @@ ReductionInfo QUANT_REDUCTION_Annulment(Node& node)
 					info.RecordSubstep(substep);
 				}
 				info.RecordInfo(node);
-				info.RecordInfo(Object(quanted_obj));
+				info.RecordInfo(Object(quantified_object));
 				info.RecordInfo(Object(obj));
 				break;
 			}
@@ -382,10 +294,11 @@ ReductionInfo QUANT_REDUCTION_Annulment(Node& node)
 
 	return info;
 }
-ReductionInfo DEF_LogicalImplication(Node& node)
+
+ReductionInfo ExpandImplication(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::DEF_LOGICAL_IMPLICATION;
+	info.type = ReductionType::ImplicationDefinition;
 	info.RecordInfo(node);
 	if (node.type == NodeType::BooleanImplies)
 	{
@@ -396,10 +309,11 @@ ReductionInfo DEF_LogicalImplication(Node& node)
 	info.RecordInfo(node);
 	return info;
 }
-ReductionInfo DEF_LogicalEquivalence(Node& node)
+
+ReductionInfo ExpandEquivalence(Node& node)
 {
 	ReductionInfo info;
-	info.type = ReductionType::DEF_LOGICAL_EQUIVALENCE;
+	info.type = ReductionType::EquivalenceDefinition;
 	info.RecordInfo(node);
 	if (node.type == NodeType::BooleanEquivalent)
 	{

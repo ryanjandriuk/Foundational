@@ -423,7 +423,7 @@ ReductionInfo Node::Reduce(Node& original, ReductionOptions options)
 {
 	ReductionTraceScope trace_scope(options);
 	ReductionInfo info;
-	info.type = ReductionType::NONE;
+	info.type = ReductionType::None;
 	if (options.trace == ReductionTraceMode::Full)
 	{
 		info.original = original;
@@ -438,31 +438,31 @@ ReductionInfo Node::Reduce(Node& original, ReductionOptions options)
 		was_reduced = false;
 		if (IsBooleanOperation())
 		{
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_DoubleNegation);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_GatherAssociativity);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_Identity);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_Annulment);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_Idempotent);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_Complement);
+			was_reduced |= runner.Apply(*this, ReduceDoubleNegation);
+			was_reduced |= runner.Apply(*this, ReduceAssociativity);
+			was_reduced |= runner.Apply(*this, ReduceIdentity);
+			was_reduced |= runner.Apply(*this, ReduceAnnulment);
+			was_reduced |= runner.Apply(*this, ReduceIdempotence);
+			was_reduced |= runner.Apply(*this, ReduceComplement);
 
-			if (runner.Apply(*this, BA_REDUCTION_DeMorgans))
+			if (runner.Apply(*this, ReduceDeMorgan))
 			{
 				was_reduced = true;
 				runner.ReduceChildren(*this);
 			}
 
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_SingularAbsorption);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_GroupAbsorption);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_PredistributiveAbsorption);
-			was_reduced |= runner.Apply(*this, BA_REDUCTION_Redundancy);
+			was_reduced |= runner.Apply(*this, ReduceSingularAbsorption);
+			was_reduced |= runner.Apply(*this, ReduceGroupAbsorption);
+			was_reduced |= runner.Apply(*this, ReducePredistributiveAbsorption);
+			was_reduced |= runner.Apply(*this, ReduceRedundancy);
 
-			if (runner.Apply(*this, BA_REDUCTION_NegationOfQuantifier))
+			if (runner.Apply(*this, ReduceQuantifierNegation))
 			{
 				was_reduced = true;
 				runner.ReduceChildren(*this);
 			}
 
-			if (runner.Apply(*this, BA_REDUCTION_CompoundQuantifiers))
+			if (runner.Apply(*this, ReduceCompoundQuantifiers))
 			{
 				was_reduced = true;
 				runner.ReduceChildren(*this);
@@ -471,25 +471,25 @@ ReductionInfo Node::Reduce(Node& original, ReductionOptions options)
 
 		if (IsQuantifier())
 		{
-			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Independence);
-			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Idempotent);
-			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Absorption);
-			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Annulment);
+			was_reduced |= runner.Apply(*this, ReduceQuantifierIndependence);
+			was_reduced |= runner.Apply(*this, ReduceQuantifiedIdempotence);
+			was_reduced |= runner.Apply(*this, ReduceQuantifiedAbsorption);
+			was_reduced |= runner.Apply(*this, ReduceQuantifiedAnnulment);
 		}
 
-		if (runner.Apply(*this, DEF_LogicalImplication))
+		if (runner.Apply(*this, ExpandImplication))
 		{
 			was_reduced = true;
 			runner.ReduceChildren(*this);
 		}
 
-		if (runner.Apply(*this, DEF_LogicalEquivalence))
+		if (runner.Apply(*this, ExpandEquivalence))
 		{
 			was_reduced = true;
 			runner.ReduceChildren(*this);
 		}
 
-		if (IsAND() && !was_reduced && runner.Apply(*this, BA_REDUCTION_DistributeAnds))
+		if (IsAND() && !was_reduced && runner.Apply(*this, DistributeAnds))
 		{
 			was_reduced = true;
 			runner.ReduceChildren(*this);

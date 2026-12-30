@@ -153,7 +153,7 @@ namespace
 
 	bool ShowProof(const Proof& proof)
 	{
-		Node reduced = proof.implication.Copy();
+		Node reduced = proof.implication;
 		const ReductionInfo reduction_info = reduced.Reduce({
 			ShowReductionInfo
 				? ReductionTraceMode::Full

@@ -3,7 +3,6 @@
 #include "NodeData.h"
 #include <unordered_map>
 
-
 FOUNDATIONAL_NAMESPACE_BEGIN
 
 enum class NodeType
@@ -43,60 +42,6 @@ namespace detail
 }
 
 typedef std::set<Object> Context;
-
-struct ExpressionSize
-{
-	friend bool operator>(const ExpressionSize& a, const ExpressionSize& b)
-	{
-		if (a.Depth() > b.Depth())
-		{
-			return true;
-		}
-		else if (a.Depth() == b.Depth())
-		{
-			return a.Width() > b.Width();
-		}
-		return false;
-	}
-
-	std::size_t Depth() const { return m_size.size(); }
-	std::size_t Width() const
-	{ 
-		std::size_t width = 0;
-		for (std::uint32_t i : m_size)
-		{
-			width += i;
-		}
-		return width;
-	}
-
-	std::wstring ToString() const
-	{
-		std::wstring str = L"(";
-		for (std::size_t i = 0; i < m_size.size(); ++i)
-		{
-			if (i != 0)
-			{
-				str += L", ";
-			}
-			str += std::to_wstring(m_size[i]);
-		}
-		str += L')';
-		return str;
-	}
-	std::uint32_t& operator[](std::size_t ix)
-	{
-		while (ix >= m_size.size())
-		{
-			m_size.push_back(0);
-		}
-
-		return m_size.at(ix);
-	}
-
-	std::vector<std::uint32_t> m_size;
-};
-
 
 class Node
 {
@@ -258,7 +203,7 @@ public:
 
 	Node GenerateQuantifiedStatement(Node x, Node obj_to_replace)
 	{
-		Node cpy = Copy();
+		Node cpy = *this;
 		cpy.SetQuantifiedObject(x, obj_to_replace);
 
 		return cpy;
@@ -306,11 +251,6 @@ public:
 
 		return CreateRef<NodeData>();
 	}
-	Node Copy() const 
-	{
-		return *this;
-	}
-
 	friend std::wostream& operator<<(std::wostream& os, const Node& node)
 	{
 		os << node.ToString();
@@ -378,27 +318,9 @@ public:
 				str += GetPropFuncData().ToString(GetPropFuncName(), subnodes);
 				break;
 
-
 		}
 
 		return str;
-	}
-
-	ExpressionSize GetSize() const
-	{
-		ExpressionSize size;
-		size[0] = 1;
-
-		for (const Node& subnode : subnodes)
-		{
-			ExpressionSize subnode_size = subnode.GetSize();
-			for (int i = 0; i < subnode_size.Depth(); i++)
-			{
-				size[i + 1] += subnode_size[i];
-			}
-		}
-
-		return size;
 	}
 
 	void RemoveSubnode(std::size_t ix)
@@ -459,7 +381,7 @@ class NodeHashFn
 public:
 	std::size_t operator()(const Node& node) const;
 };
-typedef Node Expression;
+
 class Proposition : public Node
 {
 public:
@@ -558,7 +480,7 @@ public:
 			throw std::logic_error("Node is not a propositional function.");
 		}
 
-		Node cpy = Copy();
+		Node cpy = *this;
 		for (Object obj : objects)
 		{
 			cpy.subnodes.push_back(obj);
@@ -585,7 +507,6 @@ public:
 };
 typedef PropositionalFunction Predicate;
 
-
 // gives info about a quantified statement
 // for a node that reads QxQyQz...Pxy
 struct QuantifierStatementInfo
@@ -597,28 +518,6 @@ struct QuantifierStatementInfo
 	Node* quantified_statement; // Pxy
 	std::unordered_map<Object, NodeType, NodeHashFn> quant_types;
 };
-
-inline std::uint64_t WffN(const Expression& node)
-{
-	if (node.IsPropFunc() || node.IsAtomicProp() || node.IsObject())
-	{
-		return 1;
-	}
-
-	if (node.subnodes.size() != 0)
-	{
-		std::uint64_t max = 0;
-		for (const Node& subnode : node.subnodes)
-		{
-			std::uint64_t n_s = WffN(subnode);
-			if (n_s > max)
-				max = n_s;
-		}
-		return max + 1;
-	}
-	return 0;
-}
-
 
 inline Node NOT(Node a)
 {
@@ -648,7 +547,7 @@ Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
 template<typename... Ts>
 Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
 {
-	for (Size i = 0; i < node_set_2.size(); i++)
+	for (std::size_t i = 0; i < node_set_2.size(); i++)
 	{
 		node_set_1.push_back(std::move(node_set_2[i]));
 	}
@@ -691,7 +590,7 @@ Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 {
 	std::vector<Node> children(1 + otherNodes.size());
 	children[0] = std::move(a);
-	for (Size i = 0; i < otherNodes.size(); i++)
+	for (std::size_t i = 0; i < otherNodes.size(); i++)
 	{
 		children[i + 1] = std::move(otherNodes[i]);
 	}
@@ -701,7 +600,7 @@ Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 template<typename... Ts>
 Node OR(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
 {
-	for (Size i = 0; i < node_set_2.size(); i++)
+	for (std::size_t i = 0; i < node_set_2.size(); i++)
 	{
 		node_set_1.push_back(std::move(node_set_2[i]));
 	}
@@ -716,18 +615,9 @@ Node OR(Node a, Ts... moreNodes)
 	return OR(std::move(children), std::move(moreNodes)...);
 }
 
-
 inline Node IMPLIES(Node a, Node b)
 {
 	return Node(NodeType::BooleanImplies, detail::MakeNodes(std::move(a), std::move(b)));
-}
-inline Node DOUBLE_IMPLIES(Node a, Node b)
-{
-	return Node(NodeType::BooleanEquivalent, detail::MakeNodes(std::move(a), std::move(b)));
-}
-inline Node LOGICALLY_EQUIVALENT(Node a, Node b)
-{
-	return Node(NodeType::BooleanEquivalent, detail::MakeNodes(std::move(a), std::move(b)));
 }
 inline Node IFF(Node a, Node b)
 {
@@ -754,7 +644,7 @@ inline Node IS_SYMMETRIC(PropositionalFunction R)
 {
 	Object x = Object::GetUniqueObject();
 	Object y = Object::GetUniqueObject();
-	return FOR_ALL(x, FOR_ALL(y, DOUBLE_IMPLIES(R(x, y), R(y, x))));
+	return FOR_ALL(x, FOR_ALL(y, IFF(R(x, y), R(y, x))));
 }
 
 inline Node IS_TRANSITIVE(PropositionalFunction R)
@@ -771,8 +661,5 @@ inline Node IS_EQUIVALENCE_RELATION(PropositionalFunction R)
 {
 	return AND(IS_REFLEXIVE(R), IS_SYMMETRIC(R), IS_TRANSITIVE(R));
 }
-
-
-
 
 FOUNDATIONAL_NAMESPACE_END
