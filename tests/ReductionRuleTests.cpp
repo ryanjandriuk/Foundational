@@ -68,6 +68,9 @@ int main()
 	ExpectRule(L"double-negation no-op", ReduceDoubleNegation, ReductionType::DoubleNegation, NOT(a), NOT(a), false);
 	ExpectRule(L"AND associativity", ReduceAssociativity, ReductionType::Associativity, AND(a, AND(b, c), d), AND(a, b, c, d));
 	ExpectRule(L"OR associativity", ReduceAssociativity, ReductionType::Associativity, OR(a, OR(b, c), d), OR(a, b, c, d));
+	ExpectRule(L"nested OR associativity", ReduceAssociativity, ReductionType::Associativity, OR(OR(OR(a, b), c), d), OR(a, b, c, d));
+	ExpectRule(L"nested AND associativity", ReduceAssociativity, ReductionType::Associativity, AND(AND(AND(a, b), c), AND(d, AND(a, c))), AND(a, b, c, d, a, c));
+	ExpectRule(L"associativity stops at other operators", ReduceAssociativity, ReductionType::Associativity, OR(OR(AND(a, OR(b, c)), c), d), OR(AND(a, OR(b, c)), c, d));
 	ExpectRule(L"mixed associativity no-op", ReduceAssociativity, ReductionType::Associativity, AND(a, OR(b, c)), AND(a, OR(b, c)), false);
 	ExpectRule(L"AND identity", ReduceIdentity, ReductionType::Identity, AND(a, truth, b), AND(a, b));
 	ExpectRule(L"OR identity", ReduceIdentity, ReductionType::Identity, OR(a, falsity, b), OR(a, b));

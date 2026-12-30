@@ -29,18 +29,22 @@ ReductionInfo ReduceAssociativity(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
-		for (std::size_t i = 0; i < node.subnodes.size(); i++)
+		std::size_t i = 0;
+		while (i < node.subnodes.size())
 		{
-			if (node.subnodes[i].type == node.type)
+			if (node.subnodes[i].type != node.type)
 			{
-				std::vector<Node> terms = std::move(node.subnodes[i].subnodes);
-				node.subnodes.erase(node.subnodes.begin() + i);
-				node.subnodes.insert(
-					node.subnodes.begin() + i,
-					std::make_move_iterator(terms.begin()),
-					std::make_move_iterator(terms.end()));
-				info.acted = true;
+				i++;
+				continue;
 			}
+
+			std::vector<Node> terms = std::move(node.subnodes[i].subnodes);
+			node.subnodes.erase(node.subnodes.begin() + i);
+			node.subnodes.insert(
+				node.subnodes.begin() + i,
+				std::make_move_iterator(terms.begin()),
+				std::make_move_iterator(terms.end()));
+			info.acted = true;
 		}
 	}
 
