@@ -9,7 +9,7 @@ ReductionInfo BA_REDUCTION_DoubleNegation(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::DOUBLE_NEGATION;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	if (node.type == NodeType::BooleanNot && node.subnodes[0].type == NodeType::BooleanNot)
 	{
@@ -17,14 +17,14 @@ ReductionInfo BA_REDUCTION_DoubleNegation(Node& node)
 		info.acted = true;
 	}
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	return info;
 }
 ReductionInfo BA_REDUCTION_GatherAssociativity(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::GATHER_ASSOCIATIVITY;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	if (node.IsAND() || node.IsOR())
 	{
@@ -44,7 +44,7 @@ ReductionInfo BA_REDUCTION_GatherAssociativity(Node& node)
 		}
 	}
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	return info;
 }
 ReductionInfo BA_REDUCTION_Identity(Node& node)
@@ -54,21 +54,21 @@ ReductionInfo BA_REDUCTION_Identity(Node& node)
 
 	if (NodeIsFalse(node))
 	{
-		info.info.push_back(node);
+		info.RecordInfo(node);
 		node = Proposition(false);
 		info.acted = true;
-		info.info.push_back(node);
+		info.RecordInfo(node);
 	}
 	else if (NodeIsTrue(node))
 	{
-		info.info.push_back(node);
+		info.RecordInfo(node);
 		node = Proposition(true);
 		info.acted = true;
-		info.info.push_back(node);
+		info.RecordInfo(node);
 	}
 	else if (node.IsOR())
 	{
-		info.info.push_back(node);
+		info.RecordInfo(node);
 		for (int i = 0; i < node.subnodes.size(); i++)
 		{
 			if (NodeIsFalse(node.subnodes[i]))
@@ -78,11 +78,11 @@ ReductionInfo BA_REDUCTION_Identity(Node& node)
 				info.acted = true;
 			}
 		}
-		info.info.push_back(node);
+		info.RecordInfo(node);
 	}
 	else if (node.IsAND())
 	{
-		info.info.push_back(node);
+		info.RecordInfo(node);
 		for (int i = 0; i < node.subnodes.size(); i++)
 		{
 			if (NodeIsTrue(node.subnodes[i]))
@@ -92,7 +92,7 @@ ReductionInfo BA_REDUCTION_Identity(Node& node)
 				info.acted = true;
 			}
 		}
-		info.info.push_back(node);
+		info.RecordInfo(node);
 	}
 
 	return info;
@@ -108,9 +108,9 @@ ReductionInfo BA_REDUCTION_Annulment(Node& node)
 		{
 			if (NodeIsTrue(node.subnodes[i]))
 			{
-				info.info.push_back(node);
+				info.RecordInfo(node);
 				node = Proposition(true);
-				info.info.push_back(node);
+				info.RecordInfo(node);
 				info.acted = true;
 			}
 		}
@@ -122,9 +122,9 @@ ReductionInfo BA_REDUCTION_Annulment(Node& node)
 		{
 			if (NodeIsFalse(node.subnodes[i]))
 			{
-				info.info.push_back(node);
+				info.RecordInfo(node);
 				node = Proposition(false);
-				info.info.push_back(node);
+				info.RecordInfo(node);
 				info.acted = true;
 			}
 		}
@@ -147,7 +147,7 @@ ReductionInfo BA_REDUCTION_Idempotent(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
-		info.info.push_back(node);
+		info.RecordInfo(node);
 		for (int i = 0; i < node.subnodes.size(); i++)
 		{
 			for (int j = i + 1; j < node.subnodes.size(); j++)
@@ -156,7 +156,7 @@ ReductionInfo BA_REDUCTION_Idempotent(Node& node)
 				{
 					node.subnodes.erase(std::remove(node.subnodes.begin() + i + 1, node.subnodes.end(), node.subnodes[j]), node.subnodes.end());
 					BA_REDUCTION_Cleanup(node);
-					info.info.push_back(node);
+					info.RecordInfo(node);
 					info.acted = true;
 				}
 			}
@@ -170,7 +170,7 @@ ReductionInfo BA_REDUCTION_Complement(Node& node)
 	info.type = ReductionType::COMPLEMENT;
 	if (node.IsAND() || node.IsOR())
 	{
-		info.info.push_back(node);
+		info.RecordInfo(node);
 		for (int i = 0; i < node.subnodes.size(); i++)
 		{
 			for (int j = i + 1; j < node.subnodes.size(); j++)
@@ -178,7 +178,7 @@ ReductionInfo BA_REDUCTION_Complement(Node& node)
 				if (IsOppositeOf(node.subnodes[i], node.subnodes[j]))
 				{
 					node = Proposition(node.IsOR());
-					info.info.push_back(node);
+					info.RecordInfo(node);
 					info.acted = true;
 				}
 			}
@@ -191,7 +191,7 @@ ReductionInfo BA_REDUCTION_DeMorgans(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::DEMORGANS;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	if (node.IsNOT())
 	{
@@ -223,7 +223,7 @@ ReductionInfo BA_REDUCTION_DeMorgans(Node& node)
 		}
 	}
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	return info;
 }
 ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
@@ -231,7 +231,7 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 	ReductionInfo info;
 	info.type = ReductionType::SINGULAR_ABSORPTION;
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsOR())
 	{
 		for (int i = 0; i < node.subnodes.size(); i++)
@@ -306,7 +306,7 @@ ReductionInfo BA_REDUCTION_SingularAbsorption(Node& node)
 			}
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -315,7 +315,7 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 	ReductionInfo info;
 	info.type = ReductionType::GROUP_ABSORPTION;
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsOR())
 	{
 		for (int i = 0; i < node.subnodes.size(); i++)
@@ -369,7 +369,7 @@ ReductionInfo BA_REDUCTION_GroupAbsorption(Node& node)
 			}
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -378,7 +378,7 @@ ReductionInfo BA_REDUCTION_PredistributiveAbsorption(Node& node)
 	ReductionInfo info;
 	info.type = ReductionType::PREDISTRIBUTIVE_ABSORPTION;
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsOR() || node.IsAND())
 	{
 		const NodeType oppositeType = OppositeType(node.type);
@@ -504,7 +504,7 @@ ReductionInfo BA_REDUCTION_PredistributiveAbsorption(Node& node)
 		}
 	}
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -512,7 +512,7 @@ ReductionInfo BA_REDUCTION_DistributeAnds(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::DISTRIBUTE_ANDS;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsAND())
 	{
 		for (int i = 0; i < node.subnodes.size(); i++)
@@ -538,7 +538,7 @@ ReductionInfo BA_REDUCTION_DistributeAnds(Node& node)
 		}
 	}
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -546,7 +546,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::REDUNDANCY;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsOR())
 	{
 		for (int p1 = 0; p1 + 1 < node.subnodes.size(); p1++)
@@ -582,7 +582,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 								BA_REDUCTION_Cleanup(node.subnodes[p1]);	// in case p1_subs_minusC is singular
 								BA_REDUCTION_Cleanup(node);
 								info.acted = true;
-								info.info.push_back(node);
+								info.RecordInfo(node);
 								return info;
 							}
 
@@ -666,7 +666,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 								BA_REDUCTION_Cleanup(node.subnodes[p1]);	// in case p1_subs_minusC is singular
 								BA_REDUCTION_Cleanup(node);
 								info.acted = true;
-								info.info.push_back(node);
+								info.RecordInfo(node);
 								return info;
 							}
 
@@ -715,7 +715,7 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 			}
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -723,9 +723,9 @@ ReductionInfo BA_REDUCTION_Redundancy(Node& node)
 bool BA_REDUCTION_AttemptNegation(Node& node)
 {
 	Node neg = !node;
-	neg.Reduce();
+	neg.Reduce(detail::CurrentReductionOptions());
 	neg = !neg;
-	neg.Reduce();
+	neg.Reduce(detail::CurrentReductionOptions());
 	if (node.GetSize() > neg.GetSize())
 	{
 		node = neg;

@@ -26,6 +26,23 @@ enum class NodeType
 	Object								// has no subnodes
 };
 
+enum class ReductionTraceMode
+{
+	None,
+	Full
+};
+
+struct ReductionOptions
+{
+	ReductionTraceMode trace = ReductionTraceMode::Full;
+};
+
+namespace detail
+{
+	bool ReductionTraceEnabled();
+	ReductionOptions CurrentReductionOptions();
+}
+
 typedef std::set<Object> Context;
 
 struct ExpressionSize
@@ -116,8 +133,8 @@ public:
 		data = CreateRef<NodeData>();
 	}
 
-	ReductionInfo Reduce(Node& original);
-	ReductionInfo Reduce();
+	ReductionInfo Reduce(Node& original, ReductionOptions options = {});
+	ReductionInfo Reduce(ReductionOptions options = {});
 	void LogReduce(Node& original);
 	void LogReduce() { LogReduce(*this); }
 
@@ -635,7 +652,7 @@ inline Node AND(std::vector<Node> children)
 
 // 1: insert node into vector and continue
 template<typename... Ts>
-constexpr Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
+Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
 {
 	children.push_back(a);
 	return AND(children, moreNodes...);
@@ -643,7 +660,7 @@ constexpr Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
 
 // 2: combine vector into vector and continue
 template<typename... Ts>
-constexpr Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
+Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
 {
 	for (Size i = 0; i < node_set_2.size(); i++)
 	{
@@ -654,7 +671,7 @@ constexpr Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, T
 
 // 3: insert node into vector and continue
 template<typename... Ts>
-constexpr Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
+Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 {
 	otherNodes.emplace(otherNodes.begin(), a);
 	return AND(otherNodes, moreNodes...);
@@ -663,7 +680,7 @@ constexpr Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 // turns into 1 if moreNodes starts with a Node
 // turns into 2 if moreNodes starts with a vector<Node>
 template<typename... Ts>
-constexpr Node AND(Node a, Ts... moreNodes)
+Node AND(Node a, Ts... moreNodes)
 {
 	std::vector<Node> children(1);
 	children[0] = a;
@@ -683,14 +700,14 @@ inline Node OR(std::vector<Node> children)
 }
 
 template<typename... Ts>
-constexpr Node OR(std::vector<Node> children, Node a, Ts... moreNodes)
+Node OR(std::vector<Node> children, Node a, Ts... moreNodes)
 {
 	children.push_back(a);
 	return OR(children, moreNodes...);
 }
 
 template<typename... Ts>
-constexpr Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
+Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 {
 	std::vector<Node> children(1 + otherNodes.size());
 	children[0] = a;
@@ -702,7 +719,7 @@ constexpr Node OR(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 }
 
 template<typename... Ts>
-constexpr Node OR(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
+Node OR(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
 {
 	for (Size i = 0; i < node_set_2.size(); i++)
 	{
@@ -712,7 +729,7 @@ constexpr Node OR(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts
 }
 
 template<typename... Ts>
-constexpr Node OR(Node a, Ts... moreNodes)
+Node OR(Node a, Ts... moreNodes)
 {
 	std::vector<Node> children(1);
 	children[0] = a;

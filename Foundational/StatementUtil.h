@@ -19,6 +19,11 @@ FOUNDATIONAL_NAMESPACE_BEGIN
 	// can be transformed into ...(Qx(phrase)...)
 	bool ExistsPathByPrenex(const Node& x, const Node& phrase, const Node& quantifier); 
 
+	// Evaluates the statement in a few small models and returns true if it comes
+	// out as anything but the given value in one of them. In that case the
+	// statement cannot reduce to that value. Returning false proves nothing.
+	bool HasCounterexample(const Node& statement, bool value);
+
 	Node LiteralNegationOf(const Node& x);
 
 	NodeType OppositeType(NodeType x);

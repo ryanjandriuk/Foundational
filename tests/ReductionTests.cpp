@@ -17,6 +17,21 @@ namespace
 				<< L"\nActual:   " << actual << L"\n";
 			++failures;
 		}
+
+		Node untraced = input.Copy();
+		const ReductionInfo untraced_info = untraced.Reduce({ ReductionTraceMode::None });
+		if (untraced != expected)
+		{
+			std::wcerr << description << L" (untraced)\nExpected: " << expected
+				<< L"\nActual:   " << untraced << L"\n";
+			++failures;
+		}
+		if (!untraced_info.substeps.empty() || !untraced_info.info.empty()
+			|| !untraced_info.ToString().empty())
+		{
+			std::wcerr << description << L": untraced reduction retained trace data\n";
+			++failures;
+		}
 	}
 }
 

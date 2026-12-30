@@ -49,6 +49,38 @@ struct ReductionInfo
 		, substeps(std::vector<ReductionInfo>())
 	{}
 
+	void RecordInfo(const Node& node)
+	{
+		if (detail::ReductionTraceEnabled())
+		{
+			info.push_back(node);
+		}
+	}
+
+	void RecordInfo(Node&& node)
+	{
+		if (detail::ReductionTraceEnabled())
+		{
+			info.push_back(std::move(node));
+		}
+	}
+
+	void RecordSubstep(const ReductionInfo& substep)
+	{
+		if (detail::ReductionTraceEnabled())
+		{
+			substeps.push_back(substep);
+		}
+	}
+
+	void RecordSubstep(ReductionInfo&& substep)
+	{
+		if (detail::ReductionTraceEnabled())
+		{
+			substeps.push_back(std::move(substep));
+		}
+	}
+
 	std::wstring ToString() const
 	{
 		std::wstring str;

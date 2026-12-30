@@ -4,7 +4,7 @@
 // The formulas are the same on every run and platform. To search further, pass
 // a first seed and a number of formulas per class:
 //
-//	LogicSoundnessFuzzTests 100000 50000
+//	FoundationalSoundnessFuzzTests 100000 50000
 //
 // Each formula is then printed before it is reduced, so that a crash or a hang
 // can be traced back to its input.
@@ -206,6 +206,7 @@ namespace
 
 	Node PropositionalFormula(Random& random) { return RandomFormula(random, 3, false); }
 	Node FirstOrderFormula(Random& random) { return RandomFormula(random, 2, true); }
+	Node DeepFirstOrderFormula(Random& random) { return RandomFormula(random, 3, true); }
 
 	// Q1 Q2 Q3 (...), the shape the quantifier rules look through.
 	Node PrenexFormula(Random& random)
@@ -314,7 +315,7 @@ namespace
 			try
 			{
 				Node reduced = original.Copy();
-				reduced.Reduce();
+				reduced.Reduce({ seed % 2 == 0 ? ReductionTraceMode::None : ReductionTraceMode::Full });
 				if (!PreservesMeaning(original, reduced, random))
 				{
 					problem = "is not equivalent to " + ToAscii(reduced);
@@ -343,6 +344,7 @@ int main(int argc, char** argv)
 		{ "propositional", PropositionalFormula, 1000 },
 		{ "normal form", NormalForm, 1000 },
 		{ "first order", FirstOrderFormula, 1000 },
+		{ "deep first order", DeepFirstOrderFormula, 1000 },
 		{ "prenex", PrenexFormula, 1000 },
 	};
 

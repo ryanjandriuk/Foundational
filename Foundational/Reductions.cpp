@@ -1,5 +1,6 @@
 #include "Reductions.h"
 #include "Statements.h"
+#include <optional>
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
@@ -7,7 +8,7 @@ ReductionInfo QUANT_REDUCTION_Independence(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::QUANTIFIER_INDEPENDENCE;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsQuantifier())
 	{
 		if (!CheckForObj(node.GetQuantifiedStatement(), node.GetQuantObject()))
@@ -16,7 +17,7 @@ ReductionInfo QUANT_REDUCTION_Independence(Node& node)
 			info.acted = true;
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -24,7 +25,7 @@ ReductionInfo BA_REDUCTION_NegationOfQuantifier(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::NEGATION_OF_QUANTIFIER;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsNOT())
 	{
 		if (node.subnodes[0].IsUniversalQuant())
@@ -43,7 +44,7 @@ ReductionInfo BA_REDUCTION_NegationOfQuantifier(Node& node)
 			info.acted = true;
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	return info;
 }
 bool QUANT_CheckUniqueQuants(Node& node, Object obj)
@@ -70,7 +71,7 @@ ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::COMPOUND_QUANTIFIERS;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	if (node.IsAND() || node.IsOR())
 	{
@@ -128,7 +129,7 @@ ReductionInfo BA_REDUCTION_CompoundQuantifiers(Node& node)
 		}
 	}
 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	return info;
 }
 
@@ -215,7 +216,7 @@ ReductionInfo QUANT_REDUCTION_Idempotent(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::QUANT_IDEMPOTENT;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsQuantifier())
 	{
 		Object quanted_obj = node.GetQuantObject();
@@ -224,7 +225,7 @@ ReductionInfo QUANT_REDUCTION_Idempotent(Node& node)
 
 		info.acted = r_QUANT_REDUCTION_Idempotent(quanted_obj, quant_info, node, quant_statement);
 	} 
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -232,7 +233,7 @@ ReductionInfo QUANT_REDUCTION_Complement(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::QUANT_COMPLEMENT;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	if (node.IsQuantifier())
 	{
@@ -269,7 +270,7 @@ ReductionInfo QUANT_REDUCTION_Complement(Node& node)
 			}
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -277,7 +278,7 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::QUANT_ABSORPTION;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.IsQuantifier())
 	{
 		Object quanted_obj = node.GetQuantObject();
@@ -319,7 +320,7 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 							quant_statement.subnodes.erase(quant_statement.subnodes.begin() + j);
 							BA_REDUCTION_Cleanup(quant_statement);
 							info.acted = true;
-							info.info.push_back(node);
+							info.RecordInfo(node);
 							return info;
 						}
 					}
@@ -327,7 +328,7 @@ ReductionInfo QUANT_REDUCTION_Absorption(Node& node)
 			}
 		}
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 
 	return info;
 }
@@ -348,22 +349,33 @@ ReductionInfo QUANT_REDUCTION_Annulment(Node& node)
 				continue;
 
 			Node reduction = node.GetQuantifiedStatement().GenerateQuantifiedStatement(Object(obj), Object(quanted_obj));
-			Node reduc_copy = reduction;
-			ReductionInfo rred = reduction.Reduce();
+			// Reducing an instance is expensive, so rule out hopeless ones first.
+			if (HasCounterexample(reduction, node.IsExistentialQuant()))
+				continue;
+
+			std::optional<Node> reduc_copy;
+			if (detail::ReductionTraceEnabled())
+			{
+				reduc_copy.emplace(reduction);
+			}
+			ReductionInfo rred = reduction.Reduce(detail::CurrentReductionOptions());
 			if ((NodeIsTrue(reduction) && node.IsExistentialQuant())
 				|| (NodeIsFalse(reduction) && node.IsUniversalQuant()))
 			{
-				info.info.push_back(reduc_copy);
+				if (reduc_copy)
+				{
+					info.RecordInfo(std::move(*reduc_copy));
+				}
 				node.GetQuantifiedStatement() = Proposition(node.IsExistentialQuant());
 				info.acted = true;
 
 				for (const ReductionInfo& substep : rred.substeps)
 				{
-					info.substeps.push_back(substep);
+					info.RecordSubstep(substep);
 				}
-				info.info.push_back(node);
-				info.info.push_back(Object(quanted_obj));
-				info.info.push_back(Object(obj));
+				info.RecordInfo(node);
+				info.RecordInfo(Object(quanted_obj));
+				info.RecordInfo(Object(obj));
 				break;
 			}
 		}
@@ -375,28 +387,28 @@ ReductionInfo DEF_LogicalImplication(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::DEF_LOGICAL_IMPLICATION;
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	if (node.type == NodeType::BooleanImplies)
 	{
 		node.type = NodeType::BooleanOr;
 		node.subnodes[0] = NOT(node.subnodes[0]);
 		info.acted = true;
 	}
-	info.info.push_back(node);
+	info.RecordInfo(node);
 	return info;
 }
 ReductionInfo DEF_LogicalEquivalence(Node& node)
 {
 	ReductionInfo info;
 	info.type = ReductionType::DEF_LOGICAL_EQUIVALENCE;
-	info.info.push_back(node.Copy());
+	info.RecordInfo(node);
 	if (node.type == NodeType::BooleanEquivalent)
 	{
 		node = AND(
 			IMPLIES(node.subnodes[0], node.subnodes[1]),
 			IMPLIES(node.subnodes[1], node.subnodes[0]));
 		info.acted = true;
-		info.info.push_back(node.Copy());
+		info.RecordInfo(node);
 	}
 	return info;
 }

@@ -6,6 +6,101 @@ FOUNDATIONAL_NAMESPACE_BEGIN
 
 namespace
 {
+	thread_local ReductionOptions current_reduction_options;
+
+	class ReductionTraceScope
+	{
+	public:
+		explicit ReductionTraceScope(ReductionOptions options)
+			: previous_(current_reduction_options)
+		{
+			current_reduction_options = options;
+		}
+
+		~ReductionTraceScope()
+		{
+			current_reduction_options = previous_;
+		}
+
+	private:
+		ReductionOptions previous_;
+	};
+
+	class ReductionRunner
+	{
+	public:
+		ReductionRunner(Node& root, ReductionInfo& result, ReductionOptions options)
+			: root_(root), result_(result), options_(options)
+		{}
+
+		template<typename Rule>
+		bool Apply(Node& target, Rule rule)
+		{
+			std::optional<Node> before;
+			if (Tracing())
+			{
+				before.emplace(root_);
+			}
+
+			ReductionInfo step = rule(target);
+			if (!step.acted)
+			{
+				return false;
+			}
+
+			result_.acted = true;
+			if (Tracing())
+			{
+				step.original = std::move(*before);
+				step.reduced = root_;
+				result_.RecordSubstep(std::move(step));
+			}
+			return true;
+		}
+
+		void ReduceChildren(Node& target)
+		{
+			for (Node& child : target.subnodes)
+			{
+				ReductionInfo child_reduction = child.Reduce(root_, options_);
+				if (!child_reduction.acted)
+				{
+					continue;
+				}
+
+				result_.acted = true;
+				if (Tracing())
+				{
+					child_reduction.reduced = root_;
+					result_.RecordSubstep(std::move(child_reduction));
+				}
+			}
+		}
+
+	private:
+		bool Tracing() const { return options_.trace == ReductionTraceMode::Full; }
+
+		Node& root_;
+		ReductionInfo& result_;
+		ReductionOptions options_;
+	};
+}
+
+namespace detail
+{
+	bool ReductionTraceEnabled()
+	{
+		return current_reduction_options.trace == ReductionTraceMode::Full;
+	}
+
+	ReductionOptions CurrentReductionOptions()
+	{
+		return current_reduction_options;
+	}
+}
+
+namespace
+{
 	using BoundObjectPair = std::pair<std::wstring, std::wstring>;
 	using BoundObjectPairs = std::vector<BoundObjectPair>;
 
@@ -324,323 +419,94 @@ bool operator<(const Node& lhs, const Node& rhs)
 
 std::uint64_t Node::unique_int = 0;
 
-ReductionInfo Node::Reduce(Node& original)
+ReductionInfo Node::Reduce(Node& original, ReductionOptions options)
 {
-	Node original_copy = original;
+	ReductionTraceScope trace_scope(options);
 	ReductionInfo info;
 	info.type = ReductionType::NONE;
-	info.original = original;
-
-	for (Node& subnode : subnodes)
+	if (options.trace == ReductionTraceMode::Full)
 	{
-		ReductionInfo subnode_reduction = subnode.Reduce(original);
-		if (subnode_reduction.acted)
-		{
-			subnode_reduction.reduced = original;
-			info.substeps.push_back(subnode_reduction);
-			info.acted = true;
-		}
+		info.original = original;
 	}
+
+	ReductionRunner runner(original, info, options);
+	runner.ReduceChildren(*this);
 
 	bool was_reduced;
 	do
 	{
-		ReductionInfo reduction;
 		was_reduced = false;
 		if (IsBooleanOperation())
 		{
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_DoubleNegation(*this)).acted)
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_DoubleNegation);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_GatherAssociativity);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_Identity);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_Annulment);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_Idempotent);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_Complement);
+
+			if (runner.Apply(*this, BA_REDUCTION_DeMorgans))
 			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
 				was_reduced = true;
+				runner.ReduceChildren(*this);
 			}
 
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_GatherAssociativity(*this)).acted)
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_SingularAbsorption);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_GroupAbsorption);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_PredistributiveAbsorption);
+			was_reduced |= runner.Apply(*this, BA_REDUCTION_Redundancy);
+
+			if (runner.Apply(*this, BA_REDUCTION_NegationOfQuantifier))
 			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
 				was_reduced = true;
+				runner.ReduceChildren(*this);
 			}
 
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_Identity(*this)).acted)
+			if (runner.Apply(*this, BA_REDUCTION_CompoundQuantifiers))
 			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
 				was_reduced = true;
+				runner.ReduceChildren(*this);
 			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_Annulment(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_Idempotent(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_Complement(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_DeMorgans(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-
-				for (Node& subnode : subnodes)
-				{
-					ReductionInfo subnode_reduction = subnode.Reduce(original);
-					if (subnode_reduction.acted)
-					{
-						subnode_reduction.reduced = original;
-						info.substeps.push_back(subnode_reduction);
-						info.acted = true;
-					}
-				}
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_SingularAbsorption(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_GroupAbsorption(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_PredistributiveAbsorption(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_Redundancy(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_NegationOfQuantifier(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-
-				for (Node& subnode : subnodes)
-				{
-					ReductionInfo subnode_reduction = subnode.Reduce(original);
-					if (subnode_reduction.acted)
-					{
-						subnode_reduction.reduced = original;
-						info.substeps.push_back(subnode_reduction);
-						info.acted = true;
-					}
-				}
-			}
-
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_CompoundQuantifiers(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-
-				for (Node& subnode : subnodes)
-				{
-					ReductionInfo subnode_reduction = subnode.Reduce(original);
-					if (subnode_reduction.acted)
-					{
-						subnode_reduction.reduced = original;
-						info.substeps.push_back(subnode_reduction);
-						info.acted = true;
-					}
-				}
-			}
-
 		}
+
 		if (IsQuantifier())
 		{
-			original_copy = original;
-			if ((reduction = QUANT_REDUCTION_Independence(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = QUANT_REDUCTION_Idempotent(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = QUANT_REDUCTION_Absorption(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			original_copy = original;
-			if ((reduction = QUANT_REDUCTION_Annulment(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}
-
-			/*original_copy = original;
-			if ((reduction = QUANT_REDUCTION_Complement(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-			}*/
+			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Independence);
+			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Idempotent);
+			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Absorption);
+			was_reduced |= runner.Apply(*this, QUANT_REDUCTION_Annulment);
 		}
 
-		original_copy = original;
-		if ((reduction = DEF_LogicalImplication(*this)).acted)
+		if (runner.Apply(*this, DEF_LogicalImplication))
 		{
-			reduction.original = original_copy;
-			reduction.reduced = original;
-			info.substeps.push_back(reduction);
-			info.acted = true;
 			was_reduced = true;
-
-			for (Node& subnode : subnodes)
-			{
-				ReductionInfo subnode_reduction = subnode.Reduce(original);
-				if (subnode_reduction.acted)
-				{
-					subnode_reduction.reduced = original;
-					info.substeps.push_back(subnode_reduction);
-					info.acted = true;
-				}
-			}
+			runner.ReduceChildren(*this);
 		}
 
-		original_copy = original;
-		if ((reduction = DEF_LogicalEquivalence(*this)).acted)
+		if (runner.Apply(*this, DEF_LogicalEquivalence))
 		{
-			reduction.original = original_copy;
-			reduction.reduced = original;
-			info.substeps.push_back(reduction);
-			info.acted = true;
 			was_reduced = true;
-
-			for (Node& subnode : subnodes)
-			{
-				ReductionInfo subnode_reduction = subnode.Reduce(original);
-				if (subnode_reduction.acted)
-				{
-					subnode_reduction.reduced = original;
-					info.substeps.push_back(subnode_reduction);
-					info.acted = true;
-				}
-			}
+			runner.ReduceChildren(*this);
 		}
 
-
-
-		// ONLY DO THIS IF WE HAVE NO MORE UNDISTRIBUTED STEPS TO MAKE //
-		if (IsAND() && !was_reduced)
+		if (IsAND() && !was_reduced && runner.Apply(*this, BA_REDUCTION_DistributeAnds))
 		{
-			original_copy = original;
-			if ((reduction = BA_REDUCTION_DistributeAnds(*this)).acted)
-			{
-				reduction.original = original_copy;
-				reduction.reduced = original;
-				info.substeps.push_back(reduction);
-				info.acted = true;
-				was_reduced = true;
-
-				for (Node& subnode : subnodes)
-				{
-					ReductionInfo subnode_reduction = subnode.Reduce(original);
-					if (subnode_reduction.acted)
-					{
-						subnode_reduction.reduced = original;
-						info.substeps.push_back(subnode_reduction);
-						info.acted = true;
-					}
-				}
-			}
+			was_reduced = true;
+			runner.ReduceChildren(*this);
 		}
 	} while (was_reduced);
 
-	info.reduced = original;
+	if (options.trace == ReductionTraceMode::Full)
+	{
+		info.reduced = original;
+	}
 	return info;
 }
 
-ReductionInfo Node::Reduce() { return Reduce(*this); }
+ReductionInfo Node::Reduce(ReductionOptions options)
+{
+	return Reduce(*this, options);
+}
 
 void Node::LogReduce(Node& orig)
 {
