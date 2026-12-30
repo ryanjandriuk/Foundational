@@ -20,7 +20,12 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Configure
-        run: cmake -S . -B build -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
+        run: >-
+          cmake -S . -B build
+          -DBUILD_TESTING=ON
+          -DCMAKE_BUILD_TYPE=Release
+          -DFOUNDATIONAL_ENABLE_WARNINGS=ON
+          -DCMAKE_COMPILE_WARNING_AS_ERROR=${{ matrix.os != 'macos-latest' }}
 
       - name: Build
         run: cmake --build build --config Release --parallel

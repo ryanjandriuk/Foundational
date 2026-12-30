@@ -72,6 +72,10 @@ int main()
 	ExpectRule(L"mixed associativity no-op", ReduceAssociativity, ReductionType::Associativity, AND(a, OR(b, c)), AND(a, OR(b, c)), false);
 	ExpectRule(L"AND identity", ReduceIdentity, ReductionType::Identity, AND(a, truth, b), AND(a, b));
 	ExpectRule(L"OR identity", ReduceIdentity, ReductionType::Identity, OR(a, falsity, b), OR(a, b));
+	ExpectRule(L"AND identity with adjacent constants", ReduceIdentity, ReductionType::Identity, AND(a, truth, truth, b), AND(a, b));
+	ExpectRule(L"OR identity with adjacent constants", ReduceIdentity, ReductionType::Identity, OR(a, falsity, falsity), a);
+	ExpectRule(L"AND identity of only constants", ReduceIdentity, ReductionType::Identity, AND(truth, truth), truth);
+	ExpectRule(L"OR identity of only constants", ReduceIdentity, ReductionType::Identity, OR(falsity, falsity, falsity), falsity);
 	ExpectRule(L"identity no-op", ReduceIdentity, ReductionType::Identity, AND(a, b), AND(a, b), false);
 	ExpectRule(L"OR annulment", ReduceAnnulment, ReductionType::Annulment, OR(a, truth, b), truth);
 	ExpectRule(L"AND annulment", ReduceAnnulment, ReductionType::Annulment, AND(a, falsity, b), falsity);

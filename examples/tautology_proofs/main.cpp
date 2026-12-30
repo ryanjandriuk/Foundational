@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <locale>
+#include <stdexcept>
 #include <vector>
 
 using namespace Foundational;
@@ -175,17 +176,35 @@ namespace
 
 		return is_tautology;
 	}
+
+	std::locale OutputLocale()
+	{
+#ifdef _WIN32
+		const std::vector<const char*> names = { ".UTF-8" };
+#else
+		const std::vector<const char*> names = { "", "C.UTF-8", "en_US.UTF-8" };
+#endif
+		for (const char* name : names)
+		{
+			try
+			{
+				return std::locale(name);
+			}
+			catch (const std::runtime_error&)
+			{
+			}
+		}
+		return std::locale::classic();
+	}
 }
 
 int main()
 {
 #ifdef _WIN32
 	SetConsoleOutputCP(CP_UTF8);
-	const std::locale output_locale(".UTF-8");
-#else
-	const std::locale output_locale("");
 #endif
 
+	const std::locale output_locale = OutputLocale();
 	std::locale::global(output_locale);
 	std::wcout.imbue(output_locale);
 

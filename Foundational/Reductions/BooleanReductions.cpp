@@ -66,15 +66,15 @@ ReductionInfo ReduceIdentity(Node& node)
 	else if (node.IsAND() || node.IsOR())
 	{
 		const auto is_identity = node.IsOR() ? NodeIsFalse : NodeIsTrue;
-		for (std::size_t i = 0; i < node.subnodes.size(); i++)
+		info.acted = std::erase_if(node.subnodes, is_identity) > 0;
+		if (node.subnodes.empty())
 		{
-			if (is_identity(node.subnodes[i]))
-			{
-				node.subnodes.erase(node.subnodes.begin() + i);
-				info.acted = true;
-			}
+			node = Proposition(node.IsAND());
 		}
-		if (info.acted) CollapseSingleTerm(node);
+		else if (info.acted)
+		{
+			CollapseSingleTerm(node);
+		}
 	}
 
 	info.RecordInfo(node);

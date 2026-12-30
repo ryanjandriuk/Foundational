@@ -4,6 +4,15 @@ project(Foundational VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 
+option(FOUNDATIONAL_ENABLE_WARNINGS "Build with a high compiler warning level" OFF)
+if (FOUNDATIONAL_ENABLE_WARNINGS)
+    if (MSVC)
+        add_compile_options(/W4)
+    else()
+        add_compile_options(-Wall -Wextra -Wpedantic -Wshadow)
+    endif()
+endif()
+
 set(FOUNDATIONAL_SOURCES
     Foundational/NodeData.cpp
     Foundational/Reductions.cpp
