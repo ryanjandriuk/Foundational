@@ -1,18 +1,14 @@
-# Build directories
 build*/
 out/
 
-# CMake
 CMakeUserPresets.json
 compile_commands.json
 
-# Editors and IDEs
 .vs/
 .vscode/
 .idea/
 *.user
 *.suo
 
-# Operating systems
 .DS_Store
 Thumbs.db

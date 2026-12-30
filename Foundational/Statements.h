@@ -7,17 +7,17 @@ FOUNDATIONAL_NAMESPACE_BEGIN
 
 enum class NodeType
 {
-	None,								// an empty or moved-from node
-	ArbitraryProposition,				// has no subnodes
-	BooleanAnd,							// has any number of subnodes in any arrangement
-	BooleanOr,							// has any number of subnodes in any arrangement
-	BooleanNot,							// has one subnode
-	BooleanImplies,						// has two subnodes, [0] => [1]
-	BooleanEquivalent,					// has two subnodes, [0] == [1]
-	UniversalQuantifier,				// has two subnodes, the quantified obj and the quantified prop. func. of the given object
-	ExistentialQuantifier,				// has two subnodes, the quantified obj and the quantified prop. func. of the given object
-	ArbitraryPropositionalFunction,		// has any number of subnodes in a specific arrangement
-	Object								// has no subnodes
+	None,
+	ArbitraryProposition,
+	BooleanAnd,
+	BooleanOr,
+	BooleanNot,
+	BooleanImplies,
+	BooleanEquivalent,
+	UniversalQuantifier,
+	ExistentialQuantifier,
+	ArbitraryPropositionalFunction,
+	Object
 };
 
 enum class ReductionTraceMode
@@ -36,7 +36,6 @@ namespace detail
 	bool ReductionTraceEnabled();
 	ReductionOptions CurrentReductionOptions();
 
-	// Braced lists can only copy their elements; this moves them.
 	template<typename... Ts>
 	std::vector<Node> MakeNodes(Ts&&... nodes);
 }
@@ -55,14 +54,12 @@ public:
 		, data(CreateRef<NodeData>())
 	{}
 
-	// Copies are deep: every node owns its own data.
 	Node(const Node& other)
 		: type(other.type)
 		, data(other.CopyData())
 		, subnodes(other.subnodes)
 	{}
 
-	// A moved-from node is of type None and has no subnodes.
 	Node(Node&& other) noexcept
 		: type(std::exchange(other.type, NodeType::None))
 		, data(std::move(other.data))
@@ -196,8 +193,6 @@ public:
 	Context GatherContext() const;
 	std::set<Object> QuantifiedObjects() const;
 
-	// changes all instances of the quantified object to be of x
-	// should be called on a quantifier
 	void SetQuantifiedObject(Node x);
 	void SetQuantifiedObject(Node x, Node obj_to_replace);
 
@@ -227,8 +222,6 @@ public:
 		return Node(NodeType::BooleanNot, detail::MakeNodes(std::move(n)));
 	}
 
-	// Taking the argument by value covers copying and moving, and makes it safe
-	// to assign a node from one of its own subnodes.
 	Node& operator=(Node other) noexcept
 	{
 		std::swap(type, other.type);
@@ -399,7 +392,6 @@ public:
 		data = CreateRef<ArbitraryPropositionData>(repr);
 	}
 
-	// Narrow strings would otherwise convert to bool and become Truth.
 	Proposition(const char*) = delete;
 
 	Proposition(bool truth_value)
@@ -509,15 +501,13 @@ public:
 };
 typedef PropositionalFunction Predicate;
 
-// gives info about a quantified statement
-// for a node that reads QxQyQz...Pxy
 struct QuantifierStatementInfo
 {
 	QuantifierStatementInfo()
 		: quantified_statement(nullptr)
 	{}
 
-	Node* quantified_statement; // Pxy
+	Node* quantified_statement;
 	std::unordered_map<Object, NodeType, NodeHashFn> quant_types;
 };
 
@@ -526,18 +516,12 @@ inline Node NOT(Node a)
 	return Node(NodeType::BooleanNot, detail::MakeNodes(std::move(a)));
 }
 
-// AND and OR operations accept both nodes and
-// vectors of nodes to create the operational
-// node:
-
-// base case
 inline Node AND(std::vector<Node> children)
 {
 	if (children.empty()) return Truth;
 	return Node(NodeType::BooleanAnd, std::move(children));
 }
 
-// 1: insert node into vector and continue
 template<typename... Ts>
 Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
 {
@@ -545,7 +529,6 @@ Node AND(std::vector<Node> children, Node a, Ts... moreNodes)
 	return AND(std::move(children), std::move(moreNodes)...);
 }
 
-// 2: combine vector into vector and continue
 template<typename... Ts>
 Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreNodes)
 {
@@ -556,7 +539,6 @@ Node AND(std::vector<Node> node_set_1, std::vector<Node> node_set_2, Ts... moreN
 	return AND(std::move(node_set_1), std::move(moreNodes)...);
 }
 
-// 3: insert node into vector and continue
 template<typename... Ts>
 Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 {
@@ -564,8 +546,6 @@ Node AND(Node a, std::vector<Node> otherNodes, Ts... moreNodes)
 	return AND(std::move(otherNodes), std::move(moreNodes)...);
 }
 
-// turns into 1 if moreNodes starts with a Node
-// turns into 2 if moreNodes starts with a vector<Node>
 template<typename... Ts>
 Node AND(Node a, Ts... moreNodes)
 {

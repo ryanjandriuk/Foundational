@@ -51,7 +51,6 @@ ReductionInfo ReduceCompoundQuantifiers(Node& node)
 		{
 			if (node.subnodes[i].IsQuantifier())
 			{
-				// get all other terms besides the quantifier
 				std::vector<Node> other_terms = node.subnodes;
 				other_terms.erase(other_terms.begin() + i);
 				// Freshen the binder before moving sibling terms into its scope.
@@ -75,7 +74,6 @@ ReductionInfo ReduceCompoundQuantifiers(Node& node)
 					node.subnodes[i].SetQuantifiedObject(unique_object);
 				}
 
-				// move all other terms inside the quantifier
 				Node quantifier = std::move(node.subnodes[i]);
 				other_terms.insert(other_terms.begin(), std::move(quantifier.GetQuantifiedStatement()));
 				quantifier.GetQuantifiedStatement() = BooleanOperation(node.type, std::move(other_terms));
@@ -120,7 +118,6 @@ namespace
 		bool acted = false;
 		const bool is_nested = &part != qs_info.quantified_statement;
 
-		// if the particle is of the given type, check for idempotence
 		if (original.QuantifierOperation() == part.type)
 		{
 			for (std::size_t i = 0; i < part.subnodes.size(); i++)
@@ -151,7 +148,6 @@ namespace
 			}
 		}
 
-		// check for another path under prenex law
 		if (part.IsBooleanOperation())
 		{
 			for (Node& subnode : part.subnodes)
@@ -260,7 +256,6 @@ ReductionInfo ReduceQuantifiedAnnulment(Node& node)
 				continue;
 
 			Node reduction = node.GetQuantifiedStatement().GenerateQuantifiedStatement(Object(obj), Object(quantified_object));
-			// Reducing an instance is expensive, so rule out hopeless ones first.
 			if (HasCounterexample(reduction, node.IsExistentialQuant()))
 				continue;
 

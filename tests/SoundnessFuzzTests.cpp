@@ -5,9 +5,6 @@
 // a first seed and a number of formulas per class:
 //
 //	FoundationalSoundnessFuzzTests 100000 50000
-//
-// Each formula is then printed before it is reduced, so that a crash or a hang
-// can be traced back to its input.
 #include "Foundational/Foundational.h"
 #include <cstdint>
 #include <cstdlib>
@@ -32,7 +29,6 @@ namespace
 	const std::vector<std::wstring> TernaryNames = { L"T" };
 	const std::vector<std::wstring> ObjectNames = { L"x", L"y", L"z" };
 
-	// std::uniform_int_distribution differs between standard libraries.
 	class Random
 	{
 	public:
@@ -47,8 +43,6 @@ namespace
 	private:
 		std::mt19937 m_engine;
 	};
-
-	// ---------- Evaluation ----------
 
 	struct Model
 	{
@@ -105,7 +99,6 @@ namespace
 			case NodeType::UniversalQuantifier:
 			case NodeType::ExistentialQuantifier:
 			{
-				// the value that decides the quantifier as soon as it is seen
 				const bool deciding_value = node.IsExistentialQuant();
 				const std::wstring name = node.GetQuantObjectName();
 
@@ -131,8 +124,6 @@ namespace
 				throw std::logic_error("Cannot evaluate this type of Node.");
 		}
 	}
-
-	// ---------- Generation ----------
 
 	// Draws are made in separate statements because the evaluation order of
 	// function arguments is unspecified.
@@ -189,8 +180,6 @@ namespace
 		return random.Below(3) == 0 ? IFF(first, second) : IMPLIES(first, second);
 	}
 
-	// A literal, or a small group of them, over few enough predicates that the
-	// terms are often instances of each other.
 	Node RandomTerm(Random& random, int depth)
 	{
 		if (depth == 0 || random.Below(2) == 0)
@@ -209,7 +198,6 @@ namespace
 	Node FirstOrderFormula(Random& random) { return RandomFormula(random, 2, true); }
 	Node DeepFirstOrderFormula(Random& random) { return RandomFormula(random, 3, true); }
 
-	// Q1 Q2 Q3 (...), the shape the quantifier rules look through.
 	Node PrenexFormula(Random& random)
 	{
 		Node formula = RandomTerm(random, 2);
@@ -241,8 +229,6 @@ namespace
 		return sum_of_products ? OR(terms) : AND(terms);
 	}
 
-	// Terms like T(x, y, x), few enough that whole terms and the parameters
-	// within them often repeat.
 	Node TernaryFormula(Random& random)
 	{
 		const Predicate predicate(random.Pick(TernaryNames).c_str());
@@ -261,9 +247,6 @@ namespace
 		return random.Below(2) == 0 ? formula : RandomQuantifier(random, formula);
 	}
 
-	// ---------- Reporting ----------
-
-	// Node::ToString() uses symbols that not every console locale can print.
 	std::string ToAscii(const Node& node)
 	{
 		std::string str;
@@ -281,8 +264,6 @@ namespace
 		}
 		return str;
 	}
-
-	// ---------- The check ----------
 
 	bool PreservesMeaning(const Node& original, const Node& reduced, Random& random)
 	{

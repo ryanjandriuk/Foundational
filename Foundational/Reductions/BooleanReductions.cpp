@@ -5,10 +5,6 @@
 
 FOUNDATIONAL_NAMESPACE_BEGIN
 
-// Most rules come in two forms, one for AND and one for OR, that differ only in
-// swapping AND with OR and TRUE with FALSE. They are written once, in terms of
-// node.type. The comments show the form for OR.
-
 ReductionInfo ReduceDoubleNegation(Node& node)
 {
 	ReductionInfo info;
@@ -101,8 +97,6 @@ ReductionInfo ReduceAnnulment(Node& node)
 	return info;
 }
 
-// Replaces node with its only child, which can be of any type. A rule that is
-// looping over node.subnodes has to finish the loop before calling this.
 bool CollapseSingleTerm(Node& node)
 {
 	if ((node.IsOR() || node.IsAND()) && node.subnodes.size() == 1)
@@ -203,8 +197,8 @@ ReductionInfo ReduceSingularAbsorption(Node& node)
 			{
 				if (i == j || node.subnodes[j].type != group_type) continue;
 
-				bool absorbed = false;		// A + AB = A
-				bool shortened = false;		// A + ~AB = A + B
+				bool absorbed = false;
+				bool shortened = false;
 				std::vector<Node>& terms = node.subnodes[j].subnodes;
 				for (std::size_t term_ix = 0; term_ix < terms.size(); term_ix++)
 				{
@@ -310,7 +304,6 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 			{
 				target_residuals.insert(LiteralNegationOf(absorber_term));
 			}
-			// A single residual is handled by the ordinary absorption rules.
 			if (target_residuals.size() < 2) continue;
 
 			std::vector<CandidateGroup> groups;
@@ -335,8 +328,6 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 					}
 				}
 
-				// An empty common part is handled by the ordinary absorption
-				// rules and cannot produce the replacement term required here.
 				// A term with several residuals (~A~BC) only covers the case
 				// where all of them hold, so it does not cover each one alone.
 				if (common_terms.empty() || term_residuals.size() != 1) continue;
@@ -357,8 +348,6 @@ ReductionInfo ReducePredistributiveAbsorption(Node& node)
 			{
 				if (group.covered_residuals.size() != target_residuals.size()) continue;
 
-				// The indices are in ascending order. Erasing from the last one
-				// keeps the remaining ones valid.
 				for (auto term_ix = group.term_indices.rbegin(); term_ix != group.term_indices.rend(); ++term_ix)
 				{
 					node.subnodes.erase(node.subnodes.begin() + *term_ix);
@@ -446,7 +435,6 @@ namespace
 				const std::vector<Node> rest1 = WithoutIndex(node.subnodes[p1].subnodes, c1);
 				const std::vector<Node> rest2 = WithoutIndex(node.subnodes[p2].subnodes, c2);
 
-				// AC + A~C = A
 				if (util::SetEquals(rest1, rest2))
 				{
 					node.subnodes[p1] = BooleanOperation(group_type, rest1);

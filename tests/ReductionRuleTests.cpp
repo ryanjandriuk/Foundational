@@ -64,7 +64,6 @@ int main()
 	Object x('x'), y('y'), z('z');
 	PropositionalFunction p('P'), q('Q');
 
-	// Boolean algebra: basic structural rules.
 	ExpectRule(L"double negation", ReduceDoubleNegation, ReductionType::DoubleNegation, NOT(NOT(a)), a);
 	ExpectRule(L"double-negation no-op", ReduceDoubleNegation, ReductionType::DoubleNegation, NOT(a), NOT(a), false);
 	ExpectRule(L"AND associativity", ReduceAssociativity, ReductionType::Associativity, AND(a, AND(b, c), d), AND(a, b, c, d));
@@ -93,7 +92,6 @@ int main()
 	ExpectRule(L"De Morgan AND", ReduceDeMorgan, ReductionType::DeMorgan, NOT(AND(a, b, c)), OR(NOT(a), NOT(b), NOT(c)));
 	ExpectRule(L"De Morgan no-op", ReduceDeMorgan, ReductionType::DeMorgan, NOT(a), NOT(a), false);
 
-	// Boolean algebra: absorption, distribution, and redundancy.
 	ExpectRule(L"singular OR absorption", ReduceSingularAbsorption, ReductionType::SingularAbsorption, OR(a, AND(a, b)), a);
 	ExpectRule(L"singular OR complement absorption", ReduceSingularAbsorption, ReductionType::SingularAbsorption, OR(NOT(a), AND(a, b)), OR(NOT(a), b));
 	ExpectRule(L"singular AND absorption", ReduceSingularAbsorption, ReductionType::SingularAbsorption, AND(a, OR(a, b)), a);
@@ -146,8 +144,6 @@ int main()
 	ExpectRule(L"outside OR redundancy", ReduceRedundancy, ReductionType::Redundancy, OR(AND(a, b), AND(a, NOT(c)), AND(b, c)), OR(AND(a, NOT(c)), AND(b, c)));
 	ExpectRule(L"outside AND redundancy", ReduceRedundancy, ReductionType::Redundancy, AND(OR(a, b), OR(NOT(a), c), OR(b, c)), AND(OR(NOT(a), c), OR(a, b)));
 	ExpectRule(L"redundancy no-op", ReduceRedundancy, ReductionType::Redundancy, OR(AND(a, b), AND(a, c)), OR(AND(a, b), AND(a, c)), false);
-	// A rule that is left with a single term becomes that term, and must not
-	// go on to treat the term's own operands or parameters as operands of itself.
 	{
 		const Node nested = AND(a, AND(a, b));
 		const Node pair = AND(AND(a, b), AND(a, b, c));
@@ -160,7 +156,6 @@ int main()
 		ExpectRule(L"idempotence keeps repeated parameters", ReduceIdempotence, ReductionType::Idempotence, OR(p(x, y, x), p(x, y, x)), p(x, y, x));
 	}
 
-	// Quantifier movement and Boolean interaction.
 	ExpectRule(L"universal independence", ReduceQuantifierIndependence, ReductionType::QuantifierIndependence, FOR_ALL(x, p(y)), p(y));
 	ExpectRule(L"existential independence", ReduceQuantifierIndependence, ReductionType::QuantifierIndependence, FOR_SOME(x, p(y)), p(y));
 	ExpectRule(L"independence no-op", ReduceQuantifierIndependence, ReductionType::QuantifierIndependence, FOR_ALL(x, p(x)), FOR_ALL(x, p(x)), false);
@@ -195,7 +190,6 @@ int main()
 		}
 	}
 
-	// Logical definitions.
 	ExpectRule(L"implication definition", ExpandImplication, ReductionType::ImplicationDefinition, IMPLIES(a, b), OR(NOT(a), b));
 	ExpectRule(L"implication definition no-op", ExpandImplication, ReductionType::ImplicationDefinition, OR(a, b), OR(a, b), false);
 	ExpectRule(L"equivalence definition", ExpandEquivalence, ReductionType::EquivalenceDefinition, IFF(a, b), AND(IMPLIES(a, b), IMPLIES(b, a)));

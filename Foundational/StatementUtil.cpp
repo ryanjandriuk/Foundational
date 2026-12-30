@@ -5,7 +5,6 @@ FOUNDATIONAL_NAMESPACE_BEGIN
 
 namespace
 {
-	// The truth value of a constant that is negated any number of times.
 	std::optional<bool> ConstantValue(const Node& input)
 	{
 		const Node* node = &input;
@@ -22,7 +21,6 @@ namespace
 			if (name == TruthName) return !negated;
 			if (name == FalsityName) return negated;
 		}
-		// an empty AND is true, an empty OR is false
 		if (node->subnodes.empty() && (node->IsAND() || node->IsOR()))
 		{
 			return node->IsAND() != negated;
@@ -171,7 +169,7 @@ namespace
 				}
 
 				default:
-					return false; // not a statement, so any fixed value will do
+					return false;
 			}
 		}
 
