@@ -33,10 +33,10 @@ namespace util {
 	template <typename T>
 	inline bool IsSubsetOf(const std::vector<T>& set1, const std::vector<T>& set2)
 	{
-		for (int s1_ix = 0; s1_ix < set1.size(); s1_ix++)
+		for (std::size_t s1_ix = 0; s1_ix < set1.size(); s1_ix++)
 		{
 			bool is_in = false;
-			for (int s2_ix = 0; s2_ix < set2.size(); s2_ix++)
+			for (std::size_t s2_ix = 0; s2_ix < set2.size(); s2_ix++)
 			{
 				if (set1[s1_ix] == set2[s2_ix])
 				{

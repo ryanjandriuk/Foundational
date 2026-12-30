@@ -47,7 +47,7 @@ ReductionInfo ReduceCompoundQuantifiers(Node& node)
 	if (node.IsAND() || node.IsOR())
 	{
 		if (node.subnodes.size() == 1) return info;
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			if (node.subnodes[i].IsQuantifier())
 			{
@@ -123,9 +123,9 @@ namespace
 		// if the particle is of the given type, check for idempotence
 		if (original.QuantifierOperation() == part.type)
 		{
-			for (int i = 0; i < part.subnodes.size(); i++)
+			for (std::size_t i = 0; i < part.subnodes.size(); i++)
 			{
-				for (int j = 0; j < part.subnodes.size(); j++)
+				for (std::size_t j = 0; j < part.subnodes.size(); j++)
 				{
 					if (i == j
 						|| !AllOfQuantType(part.subnodes[i].GatherContext(), qs_info, original.type)
@@ -201,9 +201,9 @@ ReductionInfo ReduceQuantifiedAbsorption(Node& node)
 
 		if ((node.IsUniversalQuant() && quant_statement.IsOR()) || (node.IsExistentialQuant() && quant_statement.IsAND()))
 		{
-			for (int i = 0; i < quant_statement.subnodes.size(); i++)
+			for (std::size_t i = 0; i < quant_statement.subnodes.size(); i++)
 			{
-				for (int j = 0; j < quant_statement.subnodes.size(); j++)
+				for (std::size_t j = 0; j < quant_statement.subnodes.size(); j++)
 				{
 					if (i == j
 						|| !AllOfQuantType(quant_statement.subnodes[i].GatherContext(), quant_info, node.type)
@@ -214,7 +214,7 @@ ReductionInfo ReduceQuantifiedAbsorption(Node& node)
 
 					// Ax(P(x) + P(y) + Q) = P(y) + Q, but only if Q is independent of x
 					bool others_use_object = false;
-					for (int k = 0; k < quant_statement.subnodes.size(); k++)
+					for (std::size_t k = 0; k < quant_statement.subnodes.size(); k++)
 					{
 						if (k != i && k != j)
 						{

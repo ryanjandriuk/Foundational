@@ -33,7 +33,7 @@ ReductionInfo ReduceAssociativity(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			if (node.subnodes[i].type == node.type)
 			{
@@ -66,7 +66,7 @@ ReductionInfo ReduceIdentity(Node& node)
 	else if (node.IsAND() || node.IsOR())
 	{
 		const auto is_identity = node.IsOR() ? NodeIsFalse : NodeIsTrue;
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			if (is_identity(node.subnodes[i]))
 			{
@@ -121,9 +121,9 @@ ReductionInfo ReduceIdempotence(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
-			for (int j = i + 1; j < node.subnodes.size(); j++)
+			for (std::size_t j = i + 1; j < node.subnodes.size(); j++)
 			{
 				if (node.subnodes[i] == node.subnodes[j])
 				{
@@ -148,9 +148,9 @@ ReductionInfo ReduceComplement(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
-			for (int j = i + 1; j < node.subnodes.size(); j++)
+			for (std::size_t j = i + 1; j < node.subnodes.size(); j++)
 			{
 				if (IsOppositeOf(node.subnodes[i], node.subnodes[j]))
 				{
@@ -197,16 +197,16 @@ ReductionInfo ReduceSingularAbsorption(Node& node)
 	if (node.IsAND() || node.IsOR())
 	{
 		const NodeType group_type = OppositeType(node.type);
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
-			for (int j = 0; j < node.subnodes.size(); j++)
+			for (std::size_t j = 0; j < node.subnodes.size(); j++)
 			{
 				if (i == j || node.subnodes[j].type != group_type) continue;
 
 				bool absorbed = false;		// A + AB = A
 				bool shortened = false;		// A + ~AB = A + B
 				std::vector<Node>& terms = node.subnodes[j].subnodes;
-				for (int term_ix = 0; term_ix < terms.size(); term_ix++)
+				for (std::size_t term_ix = 0; term_ix < terms.size(); term_ix++)
 				{
 					if (node.subnodes[i] == terms[term_ix])
 					{
@@ -250,9 +250,9 @@ ReductionInfo ReduceGroupAbsorption(Node& node)
 	if (node.IsAND() || node.IsOR())
 	{
 		const NodeType group_type = OppositeType(node.type);
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
-			for (int j = 0; j < node.subnodes.size(); j++)
+			for (std::size_t j = 0; j < node.subnodes.size(); j++)
 			{
 				if (i == j
 					|| node.subnodes[i].type != group_type
@@ -384,7 +384,7 @@ ReductionInfo DistributeAnds(Node& node)
 
 	if (node.IsAND())
 	{
-		for (int i = 0; i < node.subnodes.size(); i++)
+		for (std::size_t i = 0; i < node.subnodes.size(); i++)
 		{
 			if (node.subnodes[i].IsOR())
 			{
@@ -412,7 +412,7 @@ ReductionInfo DistributeAnds(Node& node)
 
 namespace
 {
-	std::vector<Node> WithoutIndex(std::vector<Node> nodes, int ix)
+	std::vector<Node> WithoutIndex(std::vector<Node> nodes, std::size_t ix)
 	{
 		nodes.erase(nodes.begin() + ix);
 		return nodes;
@@ -434,12 +434,12 @@ namespace
 	// Handles the groups at p1 and p2 for every C in the first that has a ~C in
 	// the second. Keeps p1 and p2 up to date when it erases other groups.
 	// Returns true if it merged the two groups, which ends the search.
-	bool ReduceRedundantPair(Node& node, int& p1, int& p2, bool& acted)
+	bool ReduceRedundantPair(Node& node, std::size_t& p1, std::size_t& p2, bool& acted)
 	{
 		const NodeType group_type = OppositeType(node.type);
-		for (int c1 = 0; c1 < node.subnodes[p1].subnodes.size(); c1++)
+		for (std::size_t c1 = 0; c1 < node.subnodes[p1].subnodes.size(); c1++)
 		{
-			for (int c2 = 0; c2 < node.subnodes[p2].subnodes.size(); c2++)
+			for (std::size_t c2 = 0; c2 < node.subnodes[p2].subnodes.size(); c2++)
 			{
 				if (!IsOppositeOf(node.subnodes[p1].subnodes[c1], node.subnodes[p2].subnodes[c2])) continue;
 
@@ -459,7 +459,7 @@ namespace
 
 				// AB + AC + B~C = AC + B~C
 				const std::vector<Node> redundant_terms = UnionOf(rest1, rest2);
-				for (int i = 0; i < node.subnodes.size(); i++)
+				for (std::size_t i = 0; i < node.subnodes.size(); i++)
 				{
 					if (i != p1 && i != p2
 						&& node.subnodes[i].type == group_type
@@ -487,9 +487,9 @@ ReductionInfo ReduceRedundancy(Node& node)
 	{
 		const NodeType group_type = OppositeType(node.type);
 		bool merged = false;
-		for (int p1 = 0; !merged && p1 < node.subnodes.size(); p1++)
+		for (std::size_t p1 = 0; !merged && p1 < node.subnodes.size(); p1++)
 		{
-			for (int p2 = p1 + 1; !merged && p2 < node.subnodes.size(); p2++)
+			for (std::size_t p2 = p1 + 1; !merged && p2 < node.subnodes.size(); p2++)
 			{
 				if (node.subnodes[p1].type == group_type && node.subnodes[p2].type == group_type)
 				{

@@ -84,7 +84,7 @@ public:
 
 	bool ExistsWithin(const std::vector<Node>& nodes) const
 	{
-		for (int i = 0; i < nodes.size(); i++)
+		for (std::size_t i = 0; i < nodes.size(); i++)
 		{
 			if (nodes[i] == *this)
 			{
@@ -247,9 +247,9 @@ public:
 				return CreateRef<ArbitraryPropositionalFunctionData>(GetPropFuncData());
 			case NodeType::Object:
 				return CreateRef<ObjectData>(GetObjectData());
+			default:
+				return CreateRef<NodeData>();
 		}
-
-		return CreateRef<NodeData>();
 	}
 	friend std::wostream& operator<<(std::wostream& os, const Node& node)
 	{
@@ -265,7 +265,7 @@ public:
 			case NodeType::BooleanAnd:
 				if (subnodes.empty()) return TruthName;
 				str += L'(' + subnodes[0].ToString();
-				for (int i = 1; i < subnodes.size(); i++)
+				for (std::size_t i = 1; i < subnodes.size(); i++)
 				{
 					str += subnodes[i].ToString();
 				}
@@ -275,7 +275,7 @@ public:
 			case NodeType::BooleanOr:
 				if (subnodes.empty()) return FalsityName;
 				str += L'(' + subnodes[0].ToString();
-				for (int i = 1; i < subnodes.size(); i++)
+				for (std::size_t i = 1; i < subnodes.size(); i++)
 				{
 					str += L" + " + subnodes[i].ToString();
 				}
@@ -318,6 +318,8 @@ public:
 				str += GetPropFuncData().ToString(GetPropFuncName(), subnodes);
 				break;
 
+			case NodeType::None:
+				break;
 		}
 
 		return str;

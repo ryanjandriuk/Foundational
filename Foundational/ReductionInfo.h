@@ -90,7 +90,7 @@ struct ReductionInfo
 					return str;
 				}
 
-				for (int i = 0; i < substeps.size() - 1; i++)
+				for (std::size_t i = 0; i < substeps.size() - 1; i++)
 				{
 					std::wstring substeps_string = substeps[i].ToString();
 
@@ -191,7 +191,7 @@ struct ReductionInfo
 						return str;
 					}
 
-					for (int i = 0; i < substeps.size() - 1; i++)
+					for (std::size_t i = 0; i < substeps.size() - 1; i++)
 					{
 						std::wstring substeps_string = substeps[i].ToString();
 

@@ -119,9 +119,6 @@ int main()
 
 	Proposition A('A'), B('B'), C('C'), D('D');
 
-	Object x('x');
-	Object y('y');
-	Object z('z');
 	Object o('o');
 	Object w('w');
 	Object a('a');
@@ -134,7 +131,6 @@ int main()
 	PropositionalFunction R('R');
 	PropositionalFunction S('S');
 	PropositionalFunction E('E');
-	Predicate In(L"\x2208", InlineRelationToString);
 	Predicate LessThan(L"<", InlineRelationToString);
 	
 	TestCases0();

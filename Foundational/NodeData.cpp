@@ -11,7 +11,7 @@ ArbitraryPropositionalFunctionData::DefaultToString(std::wstring _name, const st
 	if (subnodes.size() > 0)
 	{
 		str += L'(' + subnodes[0].GetObjectName();
-		for (int i = 1; i < subnodes.size(); i++)
+		for (std::size_t i = 1; i < subnodes.size(); i++)
 		{
 			str += L", " + subnodes[i].GetObjectName();
 		}
