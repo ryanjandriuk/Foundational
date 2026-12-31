@@ -92,6 +92,10 @@ ctest --test-dir build -C Release --output-on-failure
 Bug reports and pull requests are welcome. Please add tests for any change in
 behavior and make sure the test suite passes.
 
+## Author
+
+Created by Ryan Andriuk.
+
 ## License
 
 Released under the [MIT License](LICENSE).
