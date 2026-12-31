@@ -15,7 +15,6 @@ namespace
 		std::size_t hash;
 		bool negated;
 
-		bool operator==(const TermKey&) const = default;
 		bool MayOppose(const TermKey& other) const
 		{
 			return hash == other.hash && negated != other.negated;
@@ -212,21 +211,21 @@ ReductionInfo ReduceIdempotence(Node& node)
 
 	if (node.IsAND() || node.IsOR())
 	{
-		std::vector<TermKey> keys = KeysOf(node.subnodes);
-		for (std::size_t i = 0; i < node.subnodes.size(); i++)
+		std::vector<std::size_t> hashes;
+		hashes.reserve(node.subnodes.size());
+		for (const Node& term : node.subnodes)
 		{
-			for (std::size_t j = i + 1; j < node.subnodes.size(); j++)
-			{
-				if (keys[i] == keys[j] && node.subnodes[i] == node.subnodes[j])
-				{
-					EraseAt(node.subnodes, j);
-					EraseAt(keys, j);
-					j--;
-					info.acted = true;
-				}
-			}
+			hashes.push_back(NodeHashFn{}(term));
 		}
-		if (info.acted) CollapseSingleTerm(node);
+		std::sort(hashes.begin(), hashes.end());
+
+		if (std::adjacent_find(hashes.begin(), hashes.end()) != hashes.end())
+		{
+			std::unordered_set<Node, NodeHashFn> seen;
+			const auto is_repeated = [&](const Node& term) { return !seen.insert(term).second; };
+			info.acted = std::erase_if(node.subnodes, is_repeated) > 0;
+			if (info.acted) CollapseSingleTerm(node);
+		}
 	}
 
 	info.RecordInfo(node);
