@@ -19,7 +19,6 @@ using namespace Foundational;
 
 namespace
 {
-	constexpr int ModelsPerFormula = 200;
 	constexpr int MaxReportedFailures = 10;
 	constexpr int MaxDomainSize = 3;
 
@@ -28,6 +27,7 @@ namespace
 	const std::vector<std::wstring> BinaryNames = { L"R", L"S" };
 	const std::vector<std::wstring> TernaryNames = { L"T" };
 	const std::vector<std::wstring> ObjectNames = { L"x", L"y", L"z" };
+	const std::vector<std::wstring> MatrixObjectNames = { L"x", L"y", L"z", L"w" };
 
 	class Random
 	{
@@ -205,6 +205,36 @@ namespace
 		return formula;
 	}
 
+	// Three quantifiers over a normal form that leaves w free.
+	Node PrefixedMatrix(Random& random)
+	{
+		const bool sum_of_products = random.Below(2) == 0;
+		const Predicate predicate(L"R");
+		std::vector<Node> terms;
+		const int term_count = 2 + random.Below(2);
+		for (int i = 0; i < term_count; ++i)
+		{
+			std::vector<Node> literals;
+			const int literal_count = 1 + random.Below(2);
+			for (int j = 0; j < literal_count; ++j)
+			{
+				const Object first(random.Pick(MatrixObjectNames).c_str());
+				const Object second(random.Pick(MatrixObjectNames).c_str());
+				const Node literal = predicate(first, second);
+				literals.push_back(random.Below(2) == 0 ? literal : NOT(literal));
+			}
+			terms.push_back(sum_of_products ? AND(literals) : OR(literals));
+		}
+
+		Node formula = sum_of_products ? OR(terms) : AND(terms);
+		for (const std::wstring& name : ObjectNames)
+		{
+			const Object object(name.c_str());
+			formula = random.Below(2) == 0 ? FOR_ALL(object, formula) : FOR_SOME(object, formula);
+		}
+		return formula;
+	}
+
 	Node NormalForm(Random& random)
 	{
 		const bool sum_of_products = random.Below(2) == 0;
@@ -250,6 +280,7 @@ namespace
 			switch (symbol)
 			{
 				case L'\xac': str += '~'; break;
+				case L'\xb7': str += '&'; break;
 				case L'\x2200': str += " forall "; break;
 				case L'\x2203': str += " exists "; break;
 				case L'\x21d2': str += "=>"; break;
@@ -260,9 +291,9 @@ namespace
 		return str;
 	}
 
-	bool PreservesMeaning(const Node& original, const Node& reduced, Random& random)
+	bool PreservesMeaning(const Node& original, const Node& reduced, int model_count, Random& random)
 	{
-		for (int i = 0; i < ModelsPerFormula; ++i)
+		for (int i = 0; i < model_count; ++i)
 		{
 			Model model;
 			model.domain_size = 1 + random.Below(MaxDomainSize);
@@ -275,7 +306,7 @@ namespace
 			}
 
 			Assignment objects;
-			for (const std::wstring& name : ObjectNames)
+			for (const std::wstring& name : MatrixObjectNames)
 			{
 				objects[name] = random.Below(model.domain_size);
 			}
@@ -293,6 +324,7 @@ namespace
 		const char* name;
 		Node (*generate)(Random&);
 		std::uint32_t count;
+		int models_per_formula;
 	};
 
 	int CheckClass(const FormulaClass& formulas, std::uint32_t first_seed, std::uint32_t count, bool verbose)
@@ -313,7 +345,7 @@ namespace
 			{
 				Node reduced = original;
 				reduced.Reduce({ seed % 2 == 0 ? ReductionTraceMode::None : ReductionTraceMode::Full });
-				if (!PreservesMeaning(original, reduced, random))
+				if (!PreservesMeaning(original, reduced, formulas.models_per_formula, random))
 				{
 					problem = "is not equivalent to " + ToAscii(reduced);
 				}
@@ -338,12 +370,13 @@ namespace
 int main(int argc, char** argv)
 {
 	const FormulaClass classes[] = {
-		{ "propositional", PropositionalFormula, 1000 },
-		{ "normal form", NormalForm, 1000 },
-		{ "first order", FirstOrderFormula, 1000 },
-		{ "deep first order", DeepFirstOrderFormula, 1000 },
-		{ "prenex", PrenexFormula, 1000 },
-		{ "ternary", TernaryFormula, 1000 },
+		{ "propositional", PropositionalFormula, 1000, 200 },
+		{ "normal form", NormalForm, 1000, 200 },
+		{ "first order", FirstOrderFormula, 1000, 200 },
+		{ "deep first order", DeepFirstOrderFormula, 1000, 200 },
+		{ "prenex", PrenexFormula, 1000, 200 },
+		{ "prefixed matrix", PrefixedMatrix, 5000, 40 },
+		{ "ternary", TernaryFormula, 1000, 200 },
 	};
 
 	const bool custom_run = argc == 3;

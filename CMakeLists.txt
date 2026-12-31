@@ -19,6 +19,7 @@ set(FOUNDATIONAL_SOURCES
     Foundational/StatementUtil.cpp
     Foundational/Statements.cpp
     Foundational/SetTheory.cpp
+    Foundational/Tableau.cpp
     Foundational/Reductions/BooleanReductions.cpp
 )
 
@@ -48,7 +49,9 @@ if (BUILD_TESTING)
     add_foundational_test(FoundationalReductionRuleTests tests/ReductionRuleTests.cpp IndividualReductionRules)
     add_foundational_test(FoundationalSetTheoryTests tests/SetTheoryTests.cpp SetTheoryDefinitions)
     add_foundational_test(FoundationalMainStatementTests tests/MainStatementTests.cpp MainStatements)
-    set_tests_properties(MainStatements PROPERTIES TIMEOUT 60)
+    set_tests_properties(MainStatements PROPERTIES TIMEOUT 120)
+    add_foundational_test(FoundationalProofTests tests/ProofTests.cpp Proofs)
+    set_tests_properties(Proofs PROPERTIES TIMEOUT 120)
     add_foundational_test(FoundationalSoundnessFuzzTests tests/SoundnessFuzzTests.cpp SoundnessFuzz)
     set_tests_properties(SoundnessFuzz PROPERTIES TIMEOUT 300)
 endif()

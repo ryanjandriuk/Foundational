@@ -7,6 +7,7 @@ A C++20 library for building, simplifying and proving symbolic logic expressions
 - Propositional logic: AND, OR, NOT, implication and equivalence
 - First-order logic: predicates with universal and existential quantifiers
 - Simplification of expressions, with an optional step-by-step trace
+- Proofs by contradiction for first-order statements that simplification alone cannot settle
 - Comparison of expressions regardless of operand order or bound variable names
 - Basic set theory definitions
 
@@ -64,15 +65,38 @@ took. If you don't need the trace, turn it off for faster results:
 argument.Reduce({ ReductionTraceMode::None });
 ```
 
-An expression that reduces to `Truth` is always true. Not every valid
-first-order expression will reduce to `Truth`, and large expressions can take a
-long time to reduce.
+You can also skip the search for proofs by contradiction:
+
+```cpp
+argument.Reduce({ .search_for_proofs = false });
+```
+
+## How it works
+
+`Reduce()` rewrites an expression with the laws of logic until none of them
+apply. If a quantified statement is left, it assumes the opposite and searches
+for a contradiction in every case, using a free-variable tableau. In the trace,
+`y_1(x)` is an object that is assumed to exist and may depend on `x`, and `any_1`
+can be any object.
+
+The tests reduce thousands of random expressions and check in small finite
+models that each one kept its meaning.
+
+## Limitations
+
+- An expression that reduces to `Truth` is valid, but one that does not may
+  still be valid. The search for a proof is bounded, and no program can prove
+  every valid first-order statement and also stop on every invalid one.
+- There is no built-in equality, arithmetic or function symbols.
+- Large expressions can take a long time to reduce.
+- `TRUE` and `FALSE` are reserved names. Use `Truth` and `Falsity`.
 
 ## Examples
 
 [`examples/tautology_proofs`](examples/tautology_proofs) proves nine arguments,
-from modus ponens to the infinitude of primes, and prints each step. The
-number theory proofs take standard lemmas as premises.
+such as modus ponens and universal specialization, and prints each step. The
+number theory examples check only the logical outline: every fact about numbers
+is a premise, so they are not full proofs of those theorems.
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DFOUNDATIONAL_BUILD_EXAMPLES=ON

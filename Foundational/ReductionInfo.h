@@ -24,6 +24,7 @@ enum class ReductionType
 	QuantifiedIdempotence,
 	QuantifiedAbsorption,
 	QuantifiedAnnulment,
+	ProofByContradiction,
 	ImplicationDefinition,
 	EquivalenceDefinition
 };
@@ -213,6 +214,15 @@ struct ReductionInfo
 					str += substeps_string;
 				}
 				str += L"->\t" + info[1].ToString();
+				break;
+
+			case ReductionType::ProofByContradiction:
+				str += L"Proof by Contradiction:\n" + info[0].ToString() + L" -> " + info[1].ToString();
+				str += L"\nEvery case of the opposite contradicts itself:";
+				for (std::size_t i = 2; i + 1 < info.size(); i += 2)
+				{
+					str += L"\n\t" + info[i].ToString() + L" and " + info[i + 1].ToString();
+				}
 				break;
 
 			case ReductionType::ImplicationDefinition:

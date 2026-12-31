@@ -29,6 +29,7 @@ enum class ReductionTraceMode
 struct ReductionOptions
 {
 	ReductionTraceMode trace = ReductionTraceMode::Full;
+	bool search_for_proofs = true;
 };
 
 namespace detail
@@ -222,7 +223,7 @@ public:
 				str += L'(' + subnodes[0].ToString();
 				for (std::size_t i = 1; i < subnodes.size(); i++)
 				{
-					str += subnodes[i].ToString();
+					str += L" \xb7 " + subnodes[i].ToString();
 				}
 				str += L')';
 				break;

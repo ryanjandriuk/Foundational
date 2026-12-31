@@ -1,5 +1,6 @@
 #include "Reductions.h"
 #include "Statements.h"
+#include "Tableau.h"
 #include <optional>
 
 FOUNDATIONAL_NAMESPACE_BEGIN
@@ -116,8 +117,9 @@ namespace
 		return contexts;
 	}
 
-	// Looks for idempotent terms in part, then in any subnode the quantifier could
-	// be moved into because the other terms do not mention its object.
+	// Looks for idempotent terms in part, then in any subnode whose other terms do
+	// not mention the quantified object or an object that may depend on it. In
+	// AbEc((P(a)P(b)) + Q(c)), each b may have its own c, so P(a) must stay.
 	bool ReduceIdempotenceWithin(
 		const Object& quantified_object,
 		const QuantifierStatementInfo& qs_info,
@@ -153,18 +155,20 @@ namespace
 			}
 		}
 
-		if (part.IsBooleanOperation())
+		if (part.IsAND() || part.IsOR())
 		{
 			for (Node& subnode : part.subnodes)
 			{
-				const bool others_use_object = std::any_of(
+				const bool others_depend_on_object = std::any_of(
 					part.subnodes.begin(),
 					part.subnodes.end(),
 					[&](const Node& other)
 					{
-						return CheckForObj(other, quantified_object) && other != subnode;
+						return &other != &subnode
+							&& (CheckForObj(other, quantified_object)
+								|| !AllOfQuantType(other.GatherContext(), qs_info, original.type));
 					});
-				if (!others_use_object)
+				if (!others_depend_on_object)
 				{
 					acted |= ReduceIdempotenceWithin(quantified_object, qs_info, original, subnode);
 				}
@@ -268,7 +272,9 @@ ReductionInfo ReduceQuantifiedAnnulment(Node& node)
 			{
 				reduc_copy.emplace(reduction);
 			}
-			ReductionInfo rred = reduction.Reduce(detail::CurrentReductionOptions());
+			ReductionOptions options = detail::CurrentReductionOptions();
+			options.search_for_proofs = false;
+			ReductionInfo rred = reduction.Reduce(options);
 			if ((NodeIsTrue(reduction) && node.IsExistentialQuant())
 				|| (NodeIsFalse(reduction) && node.IsUniversalQuant()))
 			{
@@ -291,6 +297,35 @@ ReductionInfo ReduceQuantifiedAnnulment(Node& node)
 		}
 	}
 
+	return info;
+}
+
+ReductionInfo ReduceByContradiction(Node& node)
+{
+	ReductionInfo info;
+	info.type = ReductionType::ProofByContradiction;
+	info.RecordInfo(node);
+	if (node.IsQuantifier())
+	{
+		for (const bool value : { true, false })
+		{
+			if (HasCounterexample(node, value)) continue;
+
+			const auto contradictions = Refute(value ? NOT(node) : node);
+			if (!contradictions) continue;
+
+			node = Proposition(value);
+			info.acted = true;
+			info.RecordInfo(node);
+			for (const Contradiction& contradiction : *contradictions)
+			{
+				info.RecordInfo(contradiction.statement);
+				info.RecordInfo(contradiction.opposite);
+			}
+			return info;
+		}
+	}
+	info.RecordInfo(node);
 	return info;
 }
 

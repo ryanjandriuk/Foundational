@@ -175,6 +175,9 @@ int main()
 	ExpectRule(L"existential quantified absorption", ReduceQuantifiedAbsorption, ReductionType::QuantifiedAbsorption, FOR_SOME(x, AND(p(x), p(y))), FOR_SOME(x, p(y)));
 	ExpectRule(L"quantified absorption no-op", ReduceQuantifiedAbsorption, ReductionType::QuantifiedAbsorption, FOR_ALL(x, AND(p(x), p(y))), FOR_ALL(x, AND(p(x), p(y))), false);
 	ExpectRule(L"universal quantified annulment", ReduceQuantifiedAnnulment, ReductionType::QuantifiedAnnulment, FOR_ALL(x, AND(p(x), NOT(p(y)))), FOR_ALL(x, falsity));
+	ExpectRule(L"proof by contradiction", ReduceByContradiction, ReductionType::ProofByContradiction, FOR_SOME(x, FOR_ALL(y, OR(NOT(p(x)), p(y)))), truth);
+	ExpectRule(L"refutation by contradiction", ReduceByContradiction, ReductionType::ProofByContradiction, FOR_ALL(x, FOR_SOME(y, AND(p(x), NOT(p(y))))), falsity);
+	ExpectRule(L"proof by contradiction no-op", ReduceByContradiction, ReductionType::ProofByContradiction, FOR_ALL(x, p(x)), FOR_ALL(x, p(x)), false);
 	ExpectRule(L"existential quantified annulment", ReduceQuantifiedAnnulment, ReductionType::QuantifiedAnnulment, FOR_SOME(x, OR(p(x), NOT(p(y)))), FOR_SOME(x, truth));
 	{
 		Node quantified = FOR_ALL(x, AND(p(x), NOT(p(y))));

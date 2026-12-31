@@ -80,6 +80,7 @@ int main()
 	ExpectReduction(L"no existential quantified absorption beside dependent terms", FOR_SOME(x, AND(p(x), p(y), q(x))), FOR_SOME(x, AND(p(x), p(y), q(x))));
 	ExpectReduction(L"no quantified absorption across an existential", FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), r(x, z), r(z, z))))), FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), r(x, z), r(z, z))))));
 	ExpectReduction(L"no nested quantified idempotence across an existential", FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), AND(r(x, z), r(z, z)))))), FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(s(y, z), AND(r(x, z), r(z, z)))))));
+	ExpectReduction(L"no nested quantified idempotence beside a dependent existential", FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(AND(r(z, x), r(z, o)), s(z, y))))), FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(AND(r(z, x), r(z, o)), s(z, y))))));
 	ExpectReduction(L"no quantified idempotence through a shadowed object", FOR_SOME(x, FOR_ALL(x, OR(p(x), p(y), q(x)))), FOR_SOME(x, FOR_ALL(x, OR(p(x), p(y), q(x)))));
 	ExpectReduction(L"innermost binding decides an object's quantifier type", FOR_SOME(z, FOR_SOME(y, FOR_ALL(y, OR(r(y, y), r(y, z))))), FOR_SOME(z, FOR_SOME(y, FOR_ALL(y, OR(r(y, y), r(y, z))))));
 	ExpectReduction(L"group absorption after complement removal", NOT(OR(AND(a, b, c), AND(a, b), NOT(c))), OR(AND(NOT(a), c), AND(NOT(b), c)));

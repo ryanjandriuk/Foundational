@@ -6,7 +6,13 @@ FOUNDATIONAL_NAMESPACE_BEGIN
 struct NodeData {};
 struct ArbitraryPropositionData : public NodeData
 {
-	ArbitraryPropositionData(const wchar_t* _name) : name(_name) {}
+	ArbitraryPropositionData(const wchar_t* _name) : name(_name)
+	{
+		if (name == TruthName || name == FalsityName)
+		{
+			throw std::invalid_argument("TRUE and FALSE are reserved. Use Truth or Falsity.");
+		}
+	}
 	ArbitraryPropositionData(bool truth_val)
 	{
 		if (truth_val)

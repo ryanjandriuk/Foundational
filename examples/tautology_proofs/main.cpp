@@ -122,8 +122,8 @@ namespace
 					divides(prime_candidate, c))
 			},
 			{
-				L"Irrationality of sqrt(2)",
-				L"Lowest terms plus the parity descent forces both numerator and denominator even.",
+				L"Outline of the irrationality of sqrt(2)",
+				L"The propositional skeleton of the parity argument. Every number theory step is a premise.",
 				L"((H -> L) and (H -> M) and (M -> N) and ((M and N) -> not L)) -> not H",
 				IMPLIES(
 					AND(
@@ -136,8 +136,8 @@ namespace
 					NOT(rational_hypothesis))
 			},
 			{
-				L"Infinitude of primes",
-				L"A prime divisor of one plus the listed-prime product cannot itself be on the complete list.",
+				L"Outline of Euclid's theorem on primes",
+				L"The propositional skeleton of the proof. Every number theory step is a premise.",
 				L"((F -> J) and (J -> D) and (F -> S) and ((D and S) -> FALSE)) -> not F",
 				IMPLIES(
 					AND(

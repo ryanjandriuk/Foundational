@@ -244,57 +244,6 @@ namespace
 
 namespace
 {
-	int CompareNodes(const Node& lhs, const Node& rhs)
-	{
-		if (lhs.type != rhs.type)
-		{
-			return static_cast<int>(lhs.type) < static_cast<int>(rhs.type) ? -1 : 1;
-		}
-
-		const auto compare_string = [](const std::wstring& first, const std::wstring& second)
-		{
-			if (first == second) return 0;
-			return first < second ? -1 : 1;
-		};
-
-		int comparison = 0;
-		switch (lhs.type)
-		{
-			case NodeType::ArbitraryProposition:
-				comparison = compare_string(lhs.PropName(), rhs.PropName());
-				break;
-			case NodeType::ArbitraryPropositionalFunction:
-				comparison = compare_string(lhs.GetPropFuncName(), rhs.GetPropFuncName());
-				break;
-			case NodeType::Object:
-				comparison = compare_string(lhs.GetObjectName(), rhs.GetObjectName());
-				break;
-			default:
-				break;
-		}
-		if (comparison != 0)
-		{
-			return comparison;
-		}
-
-		if (lhs.subnodes.size() != rhs.subnodes.size())
-		{
-			return lhs.subnodes.size() < rhs.subnodes.size() ? -1 : 1;
-		}
-		for (std::size_t i = 0; i < lhs.subnodes.size(); ++i)
-		{
-			comparison = CompareNodes(lhs.subnodes[i], rhs.subnodes[i]);
-			if (comparison != 0)
-			{
-				return comparison;
-			}
-		}
-		return 0;
-	}
-}
-
-namespace
-{
 	void HashCombine(std::size_t& seed, std::size_t value)
 	{
 		constexpr std::size_t golden_ratio =
@@ -407,6 +356,100 @@ namespace
 	}
 }
 
+namespace
+{
+	using Bindings = std::vector<std::wstring>;
+
+	int CompareNodes(const Node& lhs, Bindings& lhs_bindings, const Node& rhs, Bindings& rhs_bindings);
+
+	template<typename T>
+	int Compare(const T& lhs, const T& rhs)
+	{
+		if (lhs == rhs) return 0;
+		return lhs < rhs ? -1 : 1;
+	}
+
+	int CompareObjects(const Node& lhs, const Bindings& lhs_bindings, const Node& rhs, const Bindings& rhs_bindings)
+	{
+		const auto lhs_index = BoundObjectIndex(lhs_bindings, lhs.GetObjectName());
+		const auto rhs_index = BoundObjectIndex(rhs_bindings, rhs.GetObjectName());
+		if (lhs_index || rhs_index) return Compare(lhs_index, rhs_index);
+		return Compare(lhs.GetObjectName(), rhs.GetObjectName());
+	}
+
+	std::vector<const Node*> SortedChildren(const Node& node, const Bindings& bindings)
+	{
+		std::vector<const Node*> children;
+		children.reserve(node.subnodes.size());
+		for (const Node& child : node.subnodes)
+		{
+			children.push_back(&child);
+		}
+		if (node.IsAND() || node.IsOR() || node.type == NodeType::BooleanEquivalent)
+		{
+			Bindings first_bindings = bindings;
+			Bindings second_bindings = bindings;
+			std::sort(children.begin(), children.end(), [&](const Node* first, const Node* second)
+			{
+				return CompareNodes(*first, first_bindings, *second, second_bindings) < 0;
+			});
+		}
+		return children;
+	}
+
+	// Orders nodes so that two are equivalent exactly when operator== says they
+	// are equal: operands are compared in sorted order and bound objects by the
+	// position of their quantifier.
+	int CompareNodes(const Node& lhs, Bindings& lhs_bindings, const Node& rhs, Bindings& rhs_bindings)
+	{
+		if (const int order = Compare(lhs.type, rhs.type)) return order;
+		if (const int order = Compare(lhs.subnodes.size(), rhs.subnodes.size())) return order;
+
+		switch (lhs.type)
+		{
+			case NodeType::None:
+				return 0;
+
+			case NodeType::ArbitraryProposition:
+				return Compare(lhs.PropName(), rhs.PropName());
+
+			case NodeType::Object:
+				return CompareObjects(lhs, lhs_bindings, rhs, rhs_bindings);
+
+			case NodeType::ArbitraryPropositionalFunction:
+				if (const int order = Compare(lhs.GetPropFuncName(), rhs.GetPropFuncName())) return order;
+				break;
+
+			case NodeType::UniversalQuantifier:
+			case NodeType::ExistentialQuantifier:
+			{
+				lhs_bindings.push_back(lhs.GetQuantObjectName());
+				rhs_bindings.push_back(rhs.GetQuantObjectName());
+				const int order = CompareNodes(
+					lhs.GetQuantifiedStatement(), lhs_bindings,
+					rhs.GetQuantifiedStatement(), rhs_bindings);
+				lhs_bindings.pop_back();
+				rhs_bindings.pop_back();
+				return order;
+			}
+
+			default:
+				break;
+		}
+
+		const std::vector<const Node*> lhs_children = SortedChildren(lhs, lhs_bindings);
+		const std::vector<const Node*> rhs_children = SortedChildren(rhs, rhs_bindings);
+		for (std::size_t i = 0; i < lhs_children.size(); ++i)
+		{
+			if (const int order = CompareNodes(*lhs_children[i], lhs_bindings, *rhs_children[i], rhs_bindings))
+			{
+				return order;
+			}
+		}
+		return 0;
+	}
+}
+
 std::size_t NodeHashFn::operator()(const Node& node) const
 {
 	std::vector<std::wstring> bindings;
@@ -420,7 +463,8 @@ bool operator==(const Node& lhs, const Node& rhs)
 
 bool operator<(const Node& lhs, const Node& rhs)
 {
-	return CompareNodes(lhs, rhs) < 0;
+	Bindings lhs_bindings, rhs_bindings;
+	return CompareNodes(lhs, lhs_bindings, rhs, rhs_bindings) < 0;
 }
 
 std::uint64_t Node::unique_int = 0;
@@ -476,6 +520,10 @@ namespace
 				was_reduced |= runner.Apply(target, ReduceQuantifiedIdempotence);
 				was_reduced |= runner.Apply(target, ReduceQuantifiedAbsorption);
 				was_reduced |= runner.Apply(target, ReduceQuantifiedAnnulment);
+				if (!was_reduced && options.search_for_proofs)
+				{
+					was_reduced = runner.Apply(target, ReduceByContradiction);
+				}
 			}
 
 			if (runner.Apply(target, ExpandImplication))

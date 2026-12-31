@@ -11,7 +11,7 @@ namespace
 	void ExpectReduction(const Node& input, const Node& expected)
 	{
 		Node actual = input;
-		actual.Reduce();
+		(void)actual.Reduce().ToString();
 		if (actual != expected)
 		{
 			std::wcerr << L"Expected: " << expected
@@ -20,21 +20,21 @@ namespace
 		}
 	}
 
-	void ExerciseReduction(const Node& input)
+	void ExpectNotDecided(const Node& input)
 	{
 		Node actual = input;
-		const ReductionInfo info = actual.Reduce();
-		(void)info.ToString();
-
+		actual.Reduce();
+		if (actual == Truth || actual == Falsity)
+		{
+			std::wcerr << L"Wrongly reduced " << input << L" to " << actual << L'\n';
+			++failures;
+		}
 	}
 }
 
-#define LOGIC_TEST_1(input) ExerciseReduction((input))
-#define LOGIC_TEST_2(input, expected) ExpectReduction((input), (expected))
-#define LOGIC_SELECT_TEST(_1, _2, name, ...) name
-#define TEST(...) LOGIC_SELECT_TEST(__VA_ARGS__, LOGIC_TEST_2, LOGIC_TEST_1)(__VA_ARGS__)
-#define SMOKE_TEST(input) ExerciseReduction((input))
-#define LTEST(input) ExerciseReduction((input))
+#define TEST(input, expected) ExpectReduction((input), (expected))
+#define TEST_NOT_DECIDED(input) ExpectNotDecided((input))
+
 void TestCases0()
 {
 	Proposition a('a');
@@ -83,18 +83,13 @@ void TestCases0()
 		AND(OR(a, b), OR(NOT(a), c), OR(b, c)), 
 		OR(AND(a, c), AND(!a, b)));
 	TEST(AND(OR(a, b), OR(a, NOT(b))), a);
-	SMOKE_TEST(NOT(IMPLIES(AND(IMPLIES(a, b), IMPLIES(b, c)), IMPLIES(a, c))));
+	TEST(NOT(IMPLIES(AND(IMPLIES(a, b), IMPLIES(b, c)), IMPLIES(a, c))), F);
 
-	std::wcout << IMPLIES(AND(
+	TEST(IMPLIES(AND(
 		IMPLIES(a, b), IMPLIES(b, c), IMPLIES(c, d), IMPLIES(d, e), IMPLIES(e, f), IMPLIES(f, g), IMPLIES(g, a)),
-		a
-	) << "\n";
-
-	SMOKE_TEST(IMPLIES(AND(
-		IMPLIES(a, b), IMPLIES(b, c), IMPLIES(c, d), IMPLIES(d, e), IMPLIES(e, f), IMPLIES(f, g), IMPLIES(g, a)),
-		a
-	));
-	SMOKE_TEST(AND(NOT(a), NOT(b), OR(a, b)));
+		a),
+		OR(a, b, c, d, e, f, g));
+	TEST(AND(NOT(a), NOT(b), OR(a, b)), F);
 
 
 	TEST(OR(AND(a, b), AND(a, NOT(b)), AND(NOT(a), b)), OR(a, b));
@@ -103,8 +98,8 @@ void TestCases0()
 	TEST(OR(AND(c, b, a), AND(c, b, NOT(a)), AND(c, NOT(b), a), AND(c, NOT(b), NOT(a))), c);
 	TEST(OR(AND(a, b, c, d), AND(a, b, c, NOT(d))), AND(a, b, c));
 	TEST(OR(AND(a, b), NOT(a), NOT(b)), T);
-	SMOKE_TEST(OR(AND(a, b), AND(a, b, c), AND(NOT(a), c), AND(NOT(a), c, d), AND(a, d), AND(a, d, b)));
-	SMOKE_TEST(a * b + a * b * c + !a * c + !a * c * d + a * d + a * d * b);
+	TEST(OR(AND(a, b), AND(a, b, c), AND(NOT(a), c), AND(NOT(a), c, d), AND(a, d), AND(a, d, b)), OR(AND(a, b), AND(NOT(a), c), AND(a, d)));
+	TEST(a * b + a * b * c + !a * c + !a * c * d + a * d + a * d * b, OR(a * b, !a * c, a * d));
 	TEST(OR(a * b, c, a), a + c);
 	TEST(OR(AND(a, b, c, d), !a * e, !b * e, !d * e, !c * e), OR(AND(a, b, c, d), e));
 	TEST(OR(a * b, !(a * b) * c), OR(a * b, c));
@@ -255,41 +250,49 @@ int main()
 				FOR_ALL(x, IMPLIES(P(x), Q(x))), 
 				FOR_ALL(x, IMPLIES(Q(x), S(x))), 
 				P(y)), 
-			S(y))
+			S(y)),
+		Truth
 	);
 
 	TEST(
-		OR(FOR_SOME(x, FOR_SOME(y, !E(x, y))), FOR_ALL(x, FOR_ALL(y, E(x, y))))
+		OR(FOR_SOME(x, FOR_SOME(y, !E(x, y))), FOR_ALL(x, FOR_ALL(y, E(x, y)))),
+		Truth
 	);
 
 	TEST(
-		OR(FOR_SOME(x, !P(x)), FOR_ALL(y, P(y)))
+		OR(FOR_SOME(x, !P(x)), FOR_ALL(y, P(y))),
+		Truth
 	);
 
 	TEST(
-		OR(FOR_ALL(x, !P(x)), FOR_SOME(y, P(y)))
+		OR(FOR_ALL(x, !P(x)), FOR_SOME(y, P(y))),
+		Truth
 	);
 
 	TEST(
-		AND(FOR_SOME(x, !P(x)), FOR_ALL(y, P(y)))
+		AND(FOR_SOME(x, !P(x)), FOR_ALL(y, P(y))),
+		Falsity
 	);
 
 	TEST(
-		AND(FOR_ALL(x, !P(x)), FOR_SOME(y, P(y)))
+		AND(FOR_ALL(x, !P(x)), FOR_SOME(y, P(y))),
+		Falsity
 	);
 
 	TEST(
-		FOR_ALL(x, FOR_SOME(y, OR(P(x), !P(y))))
+		FOR_ALL(x, FOR_SOME(y, OR(P(x), !P(y)))),
+		Truth
 	);
 
 	TEST(
 		IMPLIES(
 			FOR_SOME(x, FOR_ALL(y, OR(P(x) * Q(y), R(x) * S(y)))),
 			FOR_ALL(z, FOR_SOME(w, OR(P(w)* Q(z), R(w)* S(z))))
-		)
+		),
+		Truth
 	);
 
-	TEST(
+	TEST_NOT_DECIDED(
 		IMPLIES(
 			FOR_ALL(z, FOR_SOME(w, OR(P(w)* Q(z), R(w)* S(z)))),
 			FOR_SOME(x, FOR_ALL(y, OR(P(x)* Q(y), R(x)* S(y))))
@@ -302,40 +305,29 @@ int main()
 	);
 
 	TEST(
-		FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(AND(P(z, x), P(x, x)), Q(y, x)))))
+		FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(AND(P(z, x), P(x, x)), Q(y, x))))),
+		FOR_ALL(x, FOR_SOME(y, FOR_ALL(z, OR(P(z, x), Q(y, x)))))
 	);
 
 	TEST(
+		FOR_ALL(x, FOR_ALL(y, In(x, y))),
 		FOR_ALL(x, FOR_ALL(y, In(x, y)))
 	);
 	TEST(
-		IS_TRANSITIVE(LessThan)
+		IS_TRANSITIVE(LessThan),
+		FOR_ALL(x, FOR_ALL(y, FOR_ALL(z, OR(!LessThan(x, y), !LessThan(y, z), LessThan(x, z)))))
 	);
-
-	TEST(
-		IMPLIES(
-			FOR_ALL(z, FOR_SOME(w, OR(P(w)* Q(z), R(w)* S(z)))),
-			FOR_SOME(x, FOR_ALL(y, OR(P(x)* Q(y), R(x)* S(y))))
-		)
-	);
-
 
 	TEST(
 		IMPLIES(LessThan(y, z),
 			IMPLIES(AND(LessThan(x, y), IS_TRANSITIVE(LessThan)), LessThan(x, z))
-		)
+		),
+		Truth
 	);
 
-	LTEST(
-		IMPLIES(AxiomOfUnion,
-			FOR_ALL(a, FOR_ALL(b, FOR_SOME(c,
-				FOR_ALL(o,
-					IMPLIES(OR(In(o, a), In(o, b)),
-						In(o, c))
-				)
-			)))
-		)
-	);
+	const Node common_superset = FOR_ALL(a, FOR_ALL(b, FOR_SOME(c,
+		FOR_ALL(o, IMPLIES(OR(In(o, a), In(o, b)), In(o, c))))));
+	TEST_NOT_DECIDED(IMPLIES(AxiomOfUnion, common_superset));
 
 	return failures == 0 ? 0 : 1;
 }
