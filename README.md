@@ -71,26 +71,6 @@ You can also skip the search for proofs by contradiction:
 argument.Reduce({ .search_for_proofs = false });
 ```
 
-## How it works
-
-`Reduce()` rewrites an expression with the laws of logic until none of them
-apply. If a quantified statement is left, it assumes the opposite and searches
-for a contradiction in every case, using a free-variable tableau. In the trace,
-`y_1(x)` is an object that is assumed to exist and may depend on `x`, and `any_1`
-can be any object.
-
-The tests reduce thousands of random expressions and check in small finite
-models that each one kept its meaning.
-
-## Limitations
-
-- An expression that reduces to `Truth` is valid, but one that does not may
-  still be valid. The search for a proof is bounded, and no program can prove
-  every valid first-order statement and also stop on every invalid one.
-- There is no built-in equality, arithmetic or function symbols.
-- Large expressions can take a long time to reduce.
-- `TRUE` and `FALSE` are reserved names. Use `Truth` and `Falsity`.
-
 ## Examples
 
 [`examples/tautology_proofs`](examples/tautology_proofs) proves nine arguments,
